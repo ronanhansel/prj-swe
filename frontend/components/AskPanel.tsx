@@ -83,17 +83,21 @@ export function AskPanel({
         )}
         {msgs.map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="bubble user">{m.text}</div>
+            <div key={i} style={{ textAlign: "right" }}>
+              <span className="bubble user" style={{ display: "inline-block", maxWidth: "88%", textAlign: "left" }}>{m.text}</span>
+            </div>
           ) : (
-            <div key={i} className="bubble lumen">
-              {m.sources && m.sources.length > 0 && (
-                <div className="cites">
-                  {m.sources.map((s, j) => (
-                    <span key={j} className="cite">{s}</span>
-                  ))}
-                </div>
-              )}
-              {m.text ? <span>{m.text}</span> : <span className="dim">Thinking…</span>}
+            <div key={i} style={{ textAlign: "left" }}>
+              <div className="bubble lumen" style={{ display: "inline-block", maxWidth: "88%" }}>
+                {m.sources && m.sources.length > 0 && (
+                  <div className="cites">
+                    {m.sources.map((s, j) => (
+                      <span key={j} className="cite" style={{ whiteSpace: "nowrap" }}>{s}</span>
+                    ))}
+                  </div>
+                )}
+                {m.text ? <span>{m.text}</span> : <span className="dim">Thinking…</span>}
+              </div>
             </div>
           )
         )}
