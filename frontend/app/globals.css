@@ -617,10 +617,10 @@ a {
 .bar.good i {
   background: linear-gradient(90deg, var(--good), #3f9d6a);
 }
-.ring {
+.progress-ring {
   transform: rotate(-90deg);
 }
-.ring circle {
+.progress-ring circle {
   fill: none;
   stroke-linecap: round;
 }
