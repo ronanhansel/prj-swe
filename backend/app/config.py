@@ -1,0 +1,61 @@
+"""Application settings, sourced from environment variables.
+
+The Claude endpoint is read from the same ANTHROPIC_* variables the local
+Sonnet 4.6 proxy already exports, so no extra configuration is needed for the
+demo. All values can be overridden via a backend/.env file.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+    ):
+        # backend/.env takes precedence over process env vars so stale shell
+        # ANTHROPIC_* exports on the demo box can't override the local proxy.
+        return (init_settings, dotenv_settings, env_settings, file_secret_settings)
+
+    # --- core ---
+    app_name: str = "AI Lecturer API"
+    api_prefix: str = "/api/v1"
+    database_url: str = "sqlite:///./ai_lecturer.db"
+
+    # --- auth ---
+    jwt_secret: str = "dev-only-change-me-in-production-2026"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_hours: int = 24
+
+    # --- Claude (local Sonnet 4.6 proxy) ---
+    # Defaults target the local proxy; backend/.env is authoritative (see
+    # settings_customise_sources) so stale shell ANTHROPIC_* exports don't leak in.
+    anthropic_base_url: str = "http://localhost:20128"
+    anthropic_auth_token: str = ""
+    anthropic_model: str = "claude-sonnet-4.6"
+    anthropic_version: str = "2023-06-01"
+    llm_timeout_seconds: float = 60.0
+    llm_max_retries: int = 2
+
+    # --- storage ---
+    upload_dir: str = "./uploads"
+
+    # --- limits ---
+    max_upload_mb: int = 25
+    daily_qa_limit: int = 50
+
+    # --- CORS ---
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

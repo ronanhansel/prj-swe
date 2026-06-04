@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Lecturer — Design Concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Spline+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f6f4ef; --paper-2:#efebe2; --surface:#ffffff;
+    --ink:#1b2230; --ink-2:#4a5567; --ink-3:#8a93a3;
+    --line:#e4e0d7; --line-2:#eceae3;
+    --accent:#b45309; --accent-2:#d9810a; --accent-3:#f0a838;
+    --accent-wash:#faf2e6;
+    --slate-stage:#2a3142;
+    --serif:"Newsreader",Georgia,serif;
+    --sans:"Spline Sans",system-ui,sans-serif;
+    --mono:"Spline Sans Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 40px}
+
+  /* ---- top bar ---- */
+  .topbar{position:sticky;top:0;z-index:50;background:rgba(246,244,239,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:12px;white-space:nowrap}
+  .brand-mark{width:26px;height:26px;border-radius:0 50% 50% 50%;transform:rotate(45deg);
+    background:radial-gradient(circle at 32% 28%,#fff 0 10%,var(--accent-3) 30%,var(--accent) 100%);
+    box-shadow:0 3px 10px rgba(180,83,9,.32)}
+  .brand b{font-family:var(--serif);font-weight:600;font-size:18px;letter-spacing:-.01em}
+  .brand span{font-family:var(--mono);font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.14em;padding-left:12px;margin-left:4px;border-left:1px solid var(--line)}
+  .speak-btn{font-family:var(--sans);font-weight:600;font-size:13px;color:#fff;background:var(--ink);border:none;
+    padding:9px 16px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:.2s}
+  .speak-btn:hover{background:#0f1622}
+  .speak-btn .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-3)}
+  body.speaking .speak-btn{background:var(--accent)}
+  body.speaking .speak-btn .dot{animation:blink .9s infinite}
+  @keyframes blink{50%{opacity:.25}}
+
+  /* ---- hero ---- */
+  .hero{padding:64px 0 30px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+  .hero h1{font-family:var(--serif);font-weight:500;font-size:54px;line-height:1.04;letter-spacing:-.02em;max-width:18ch}
+  .hero h1 em{font-style:italic;color:var(--accent)}
+  .hero p{font-family:var(--serif);font-size:20px;line-height:1.55;color:var(--ink-2);max-width:62ch;margin-top:22px}
+
+  /* ---- section ---- */
+  section{padding:30px 0}
+  .sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:26px;padding-top:30px;border-top:1px solid var(--line)}
+  .sec-num{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:500}
+  .sec-head h2{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.015em}
+  .sec-head p{font-family:var(--sans);font-size:14px;color:var(--ink-2);margin-left:auto;max-width:42ch;text-align:right}
+
+  /* ---- design system row ---- */
+  .ds-grid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .card-label{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin-bottom:16px}
+  .type-spec .big{font-family:var(--serif);font-weight:500;font-size:40px;line-height:1;letter-spacing:-.02em}
+  .type-spec .big em{font-style:italic;color:var(--accent)}
+  .type-row{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .type-row div{display:flex;align-items:baseline;gap:12px;font-size:14px;color:var(--ink-2);border-top:1px dashed var(--line);padding-top:10px}
+  .type-row .nm{font-family:var(--mono);font-size:11px;color:var(--ink-3);width:64px;flex:none}
+  .swatches{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+  .sw{display:flex;align-items:center;gap:12px}
+  .sw i{width:34px;height:34px;border-radius:9px;border:1px solid rgba(0,0,0,.06);flex:none}
+  .sw b{font-family:var(--sans);font-weight:600;font-size:13px}
+  .sw span{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-left:auto}
+  .princ{list-style:none;display:flex;flex-direction:column;gap:14px}
+  .princ li{font-size:13.5px;color:var(--ink-2);padding-left:20px;position:relative;line-height:1.45}
+  .princ li::before{content:"";position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:0 50% 50% 50%;transform:rotate(45deg);background:var(--accent)}
+  .princ b{color:var(--ink);font-weight:600}
+
+  /* ---- avatar cards ---- */
+  .av-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .av-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+  .av-stage{height:200px;background:
+      radial-gradient(120% 90% at 50% 18%,#fff 0%,var(--paper) 70%);
+      display:flex;align-items:center;justify-content:center;position:relative;border-bottom:1px solid var(--line-2)}
+  .av-stage.dark{background:radial-gradient(120% 90% at 50% 30%,#3a4254 0%,var(--slate-stage) 72%)}
+  .av-meta{padding:20px 22px 22px}
+  .av-pick{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase}
+  .av-card h3{font-family:var(--serif);font-weight:500;font-size:23px;margin:7px 0 4px;letter-spacing:-.01em}
+  .av-tag{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--ink-2);margin-bottom:12px}
+  .av-desc{font-size:13px;color:var(--ink-2);line-height:1.5}
+  .av-scales{display:flex;align-items:flex-end;gap:18px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line-2)}
+  .av-scales .s{display:flex;flex-direction:column;align-items:center;gap:7px}
+  .av-scales .s small{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.1em}
+  .av-scales .holder{display:flex;align-items:center;justify-content:center}
+
+  /* ===== AVATAR 1 — WATER DROP (Lumen) ===== */
+  .drop{--d:120px;width:var(--d);height:var(--d);border-radius:0 50% 50% 50%;transform:rotate(45deg);
+    background:radial-gradient(circle at 30% 26%,#ffffff 0 8%,#fbe2bd 22%,var(--accent-3) 48%,var(--accent) 100%);
+    box-shadow:0 14px 34px rgba(180,83,9,.30),inset -6px -8px 18px rgba(120,52,4,.34),inset 6px 8px 16px rgba(255,255,255,.55);
+    animation:dropBreathe 4.4s ease-in-out infinite;position:relative}
+  .drop::after{content:"";position:absolute;top:18%;left:22%;width:26%;height:20%;border-radius:50%;
+    background:radial-gradient(circle,#fff,rgba(255,255,255,0));filter:blur(1px)}
+  @keyframes dropBreathe{0%,100%{transform:rotate(45deg) scale(1)}50%{transform:rotate(45deg) scale(1.045)}}
+  .drop-ripple{position:absolute;width:var(--d);height:var(--d);border-radius:50%;border:1.5px solid var(--accent-3);opacity:0}
+  body.speaking .drop{animation:dropBreathe 1.5s ease-in-out infinite}
+  body.speaking .drop-ripple{animation:ripple 1.6s ease-out infinite}
+  @keyframes ripple{0%{opacity:.5;transform:scale(.7)}100%{opacity:0;transform:scale(1.9)}}
+
+  /* ===== AVATAR 2 — AURORA ORB (Halo) ===== */
+  .orb{--d:124px;width:var(--d);height:var(--d);border-radius:50%;position:relative;
+    background:radial-gradient(circle at 50% 50%,#fff8ef 0%,#f4c98a 30%,var(--accent-2) 60%,#7c3a06 100%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 16px 40px rgba(180,83,9,.34);overflow:hidden;
+    animation:orbGlow 5s ease-in-out infinite}
+  .orb::before{content:"";position:absolute;inset:-30%;background:
+      radial-gradient(40% 40% at 30% 30%,rgba(255,236,196,.95),transparent 60%),
+      radial-gradient(45% 45% at 72% 64%,rgba(217,129,10,.9),transparent 62%),
+      radial-gradient(40% 40% at 60% 24%,rgba(255,255,255,.7),transparent 55%);
+    animation:aurora 8s linear infinite;mix-blend-mode:screen}
+  .orb::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset -8px -10px 26px rgba(80,34,2,.5),inset 8px 8px 22px rgba(255,255,255,.4)}
+  @keyframes aurora{0%{transform:rotate(0) scale(1.1)}100%{transform:rotate(360deg) scale(1.1)}}
+  @keyframes orbGlow{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 16px 40px rgba(180,83,9,.30)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 18px 52px rgba(217,129,10,.5)}}
+  body.speaking .orb::before{animation:aurora 3s linear infinite}
+  body.speaking .orb{animation:orbGlow 1.4s ease-in-out infinite}
+
+  /* ===== AVATAR 3 — INK RIBBON (Quill) ===== */
+  .ribbon{width:140px;height:120px;display:flex;align-items:center;justify-content:center}
+  .ribbon svg{width:100%;height:100%;overflow:visible}
+  .ribbon path{fill:none;stroke-linecap:round}
+  .rb1{stroke:var(--accent);stroke-width:7;animation:wave 5s ease-in-out infinite}
+  .rb2{stroke:var(--accent-2);stroke-width:5;opacity:.7;animation:wave 5s ease-in-out infinite .4s}
+  .rb3{stroke:var(--accent-3);stroke-width:3;opacity:.55;animation:wave 5s ease-in-out infinite .8s}
+  @keyframes wave{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  body.speaking .rb1{animation-duration:1.6s}
+  body.speaking .rb2{animation-duration:1.6s}
+  body.speaking .rb3{animation-duration:1.6s}
+
+  /* ===== AVATAR 4 — HEARTH LANTERN (Ember) ===== */
+  .lantern{--d:108px;width:calc(var(--d)*.82);height:var(--d);border-radius:26px;position:relative;
+    background:linear-gradient(180deg,#39404f,#2a3142);border:2px solid #454d60;
+    box-shadow:0 16px 38px rgba(27,34,48,.34);display:flex;align-items:center;justify-content:center}
+  .lantern .core{width:54%;height:54%;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%,#fff3dc 0%,var(--accent-3) 38%,var(--accent) 78%,#7c3a06 100%);
+    box-shadow:0 0 34px 8px rgba(240,168,56,.7);animation:emberPulse 3.6s ease-in-out infinite}
+  .lantern::before{content:"";position:absolute;top:-9px;width:30%;height:10px;border-radius:6px 6px 0 0;background:#454d60}
+  @keyframes emberPulse{0%,100%{transform:scale(1);box-shadow:0 0 30px 6px rgba(240,168,56,.55)}50%{transform:scale(1.07);box-shadow:0 0 44px 12px rgba(240,168,56,.85)}}
+  body.speaking .lantern .core{animation:emberPulse 1.1s ease-in-out infinite}
+
+  /* ===== AVATAR 5 — CONSTELLATION (Atlas) ===== */
+  .const{width:140px;height:120px;position:relative}
+  .const svg{position:absolute;inset:0;width:100%;height:100%}
+  .const .ln{stroke:var(--accent-2);stroke-width:1;opacity:.35}
+  .const .nd{fill:var(--accent)}
+  .const .nd.lg{fill:var(--accent-2)}
+  .const .pulse{animation:ndPulse 3s ease-in-out infinite}
+  @keyframes ndPulse{0%,100%{opacity:.5;r:2.5px}50%{opacity:1;r:4px}}
+  body.speaking .const .pulse{animation-duration:1.1s}
+  .const .core{fill:url(#atlasG)}
+
+  /* mini sizes reuse via transform scale wrappers */
+  .mini{transform-origin:center;display:flex;align-items:center;justify-content:center}
+
+  /* ---- layout option cards ---- */
+  .lay-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .lay-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;cursor:default}
+  .lay-frame{background:var(--paper-2);border:1px solid var(--line);border-radius:10px;height:188px;padding:10px;display:flex;gap:8px;position:relative;overflow:hidden}
+  .ph{background:var(--surface);border:1px solid var(--line);border-radius:6px;position:relative}
+  .ph.slide{background:repeating-linear-gradient(135deg,#fff,#fff 7px,#f3f1ec 7px,#f3f1ec 14px);display:flex;align-items:center;justify-content:center}
+  .ph .lbl{font-family:var(--mono);font-size:8.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.08em;background:rgba(255,255,255,.85);padding:2px 5px;border-radius:4px}
+  .mini-av{width:30px;height:30px;border-radius:0 50% 50% 50%;transform:rotate(45deg);background:radial-gradient(circle at 32% 28%,#fff 0 10%,var(--accent-3) 34%,var(--accent) 100%);position:absolute;box-shadow:0 3px 8px rgba(180,83,9,.3)}
+  .lay-card h3{font-family:var(--serif);font-weight:500;font-size:19px;margin:16px 0 5px}
+  .lay-card .av-pick{margin-bottom:2px}
+  .lay-card p{font-size:12.5px;color:var(--ink-2);line-height:1.5}
+
+  /* ---- next steps ---- */
+  .next{background:var(--ink);color:#fff;border-radius:20px;padding:40px 44px;margin:30px 0 70px;display:flex;gap:40px;align-items:flex-start}
+  .next h2{font-family:var(--serif);font-weight:500;font-size:28px;letter-spacing:-.01em;flex:none;max-width:11ch;line-height:1.1}
+  .next h2 em{font-style:italic;color:var(--accent-3)}
+  .next ol{list-style:none;counter-reset:n;display:grid;grid-template-columns:1fr 1fr;gap:16px 32px;flex:1}
+  .next li{counter-increment:n;position:relative;padding-left:34px;font-size:13.5px;color:#cfd4dd;line-height:1.45}
+  .next li::before{content:counter(n,decimal-leading-zero);position:absolute;left:0;top:0;font-family:var(--mono);font-size:12px;color:var(--accent-3)}
+  .next li b{color:#fff;font-weight:600;display:block;margin-bottom:2px;font-family:var(--sans)}
+  .pickline{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:8px 0 22px;display:flex;align-items:center;gap:10px}
+  .pickline::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+  footer{padding:30px 0 60px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--ink-3);display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="brand-mark"></div>
+        <b>AI Lecturer</b>
+        <span>Design Concepts · v1</span>
+      </div>
+      <button class="speak-btn" id="speakBtn"><span class="dot"></span>Simulate speaking</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- HERO -->
+    <div class="hero">
+      <div class="eyebrow">Concept review · before we build</div>
+      <h1>A virtual classroom that feels <em>present</em>, not pre-recorded.</h1>
+      <p>This is the foundation board for the AI Lecturer platform — the design language, and the two decisions I need from you before building the full end-to-end product: which <b>AI avatar</b> represents the lecturer, and how the <b>Learning Screen</b> is laid out. Toggle “Simulate speaking” up top to see each avatar react.</p>
+    </div>
+
+    <!-- DESIGN LANGUAGE -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>The design language</h2>
+        <p>Warm-editorial serif over a calm slate base, with a single amber accent reserved for the AI’s presence and primary actions.</p>
+      </div>
+      <div class="ds-grid">
+        <div class="card type-spec">
+          <div class="card-label">Type — Newsreader · Spline Sans · Mono</div>
+          <div class="big">The lecture<br><em>begins.</em></div>
+          <div class="type-row">
+            <div><span class="nm">Display</span> Newsreader, editorial serif — headings &amp; lecture titles</div>
+            <div><span class="nm">UI</span> Spline Sans — labels, buttons, navigation</div>
+            <div><span class="nm">Data</span> Spline&nbsp;Sans&nbsp;Mono — codes, counters, stats</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Palette — warm slate + amber</div>
+          <div class="swatches">
+            <div class="sw"><i style="background:#f6f4ef"></i><b>Paper</b><span>#F6F4EF</span></div>
+            <div class="sw"><i style="background:#ffffff"></i><b>Surface</b><span>#FFFFFF</span></div>
+            <div class="sw"><i style="background:#1b2230"></i><b>Ink (slate)</b><span>#1B2230</span></div>
+            <div class="sw"><i style="background:#4a5567"></i><b>Ink&nbsp;muted</b><span>#4A5567</span></div>
+            <div class="sw"><i style="background:#b45309"></i><b>Amber accent</b><span>#B45309</span></div>
+            <div class="sw"><i style="background:#f0a838"></i><b>Amber glow</b><span>#F0A838</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Principles</div>
+          <ul class="princ">
+            <li><b>Calm by default.</b> Restraint over density — screens breathe so the lecture is the focus.</li>
+            <li><b>One voice of warmth.</b> Amber belongs to the AI and to action. Everything else is slate.</li>
+            <li><b>Presence, not gloss.</b> The avatar breathes, listens, and responds — it earns its space.</li>
+            <li><b>Editorial structure.</b> Serif headlines and clear hierarchy give a scholarly, unhurried feel.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- AVATAR CONCEPTS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Five avatar concepts</h2>
+        <p>The SRS calls for a minimal “water-drop”. Your brief wants a present, lifelike replacement for the classroom. Here is the spec answer plus four richer directions — all abstract, all scalable.</p>
+      </div>
+      <div class="pickline">Pick one — I’ll build the whole product around it</div>
+      <div class="av-grid">
+
+        <!-- 1 WATER DROP -->
+        <div class="av-card">
+          <div class="av-stage">
+            <div class="drop-ripple"></div>
+            <div class="drop"></div>
+          </div>
+          <div class="av-meta">
+            <div class="av-pick">Concept A · spec-true</div>
+            <h3>Lumen</h3>
+            <div class="av-tag">the water drop</div>
+            <p class="av-desc">The SRS avatar, refined: a glossy droplet that breathes slowly and sends a ripple outward as it speaks. Quiet, minimal, distraction-free.</p>
+            <div class="av-scales">
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.23)"><div class="drop"></div></div></div><small>Nav</small></div>
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.34)"><div class="drop"></div></div></div><small>Chat</small></div>
+              <div class="s"><div class="holder" style="color:var(--ink-3);font-family:var(--mono);font-size:10px;max-width:120px;text-align:left">Sits beside the slide as a calm narrator orb.</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 AURORA ORB -->
+        <div class="av-card">
+          <div class="av-stage dark">
+            <div class="orb"></div>
+          </div>
+          <div class="av-meta">
+            <div class="av-pick">Concept B · ambient</div>
+            <h3>Halo</h3>
+            <div class="av-tag">the aurora orb</div>
+            <p class="av-desc">A sphere with living light moving inside — like a sun behind frosted glass. Glow intensifies and churns faster while answering. Feels alive and warm.</p>
+            <div class="av-scales">
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.22)"><div class="orb"></div></div></div><small>Nav</small></div>
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.33)"><div class="orb"></div></div></div><small>Chat</small></div>
+              <div class="s"><div class="holder" style="color:var(--ink-3);font-family:var(--mono);font-size:10px;max-width:120px;text-align:left">Anchors a dark “lecture hall” stage.</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 INK RIBBON -->
+        <div class="av-card">
+          <div class="av-stage">
+            <div class="ribbon">
+              <svg viewBox="0 0 140 120">
+                <path class="rb1" d="M8,64 C40,30 60,98 90,60 S128,40 132,56"/>
+                <path class="rb2" d="M8,74 C40,44 62,104 92,68 S128,52 132,66"/>
+                <path class="rb3" d="M8,54 C40,22 58,90 88,52 S128,30 132,46"/>
+              </svg>
+            </div>
+          </div>
+          <div class="av-meta">
+            <div class="av-pick">Concept C · editorial</div>
+            <h3>Quill</h3>
+            <div class="av-tag">the ink ribbon</div>
+            <p class="av-desc">Flowing strokes of ink that ripple like a voice made visible. Leans into the scholarly, serif identity — the lecturer as living calligraphy.</p>
+            <div class="av-scales">
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.28)"><div class="ribbon"><svg viewBox="0 0 140 120"><path class="rb1" d="M8,64 C40,30 60,98 90,60 S128,40 132,56"/><path class="rb2" d="M8,74 C40,44 62,104 92,68 S128,52 132,66"/></svg></div></div></div><small>Nav</small></div>
+              <div class="s"><div class="holder" style="color:var(--ink-3);font-family:var(--mono);font-size:10px;max-width:150px;text-align:left">A signature flourish — best as a banner abovethe slide, not a tiny icon.</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 HEARTH LANTERN -->
+        <div class="av-card">
+          <div class="av-stage dark">
+            <div class="lantern"><div class="core"></div></div>
+          </div>
+          <div class="av-meta">
+            <div class="av-pick">Concept D · warm</div>
+            <h3>Ember</h3>
+            <div class="av-tag">the hearth lantern</div>
+            <p class="av-desc">A slate lantern holding a warm ember of light that pulses as it teaches. Evokes the hearth of a classroom — a place you gather to learn.</p>
+            <div class="av-scales">
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.26)"><div class="lantern"><div class="core"></div></div></div></div><small>Nav</small></div>
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.36)"><div class="lantern"><div class="core"></div></div></div></div><small>Chat</small></div>
+              <div class="s"><div class="holder" style="color:var(--ink-3);font-family:var(--mono);font-size:10px;max-width:120px;text-align:left">A steady fixture on the lecture stage.</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5 CONSTELLATION -->
+        <div class="av-card">
+          <div class="av-stage dark">
+            <div class="const">
+              <svg viewBox="0 0 140 120">
+                <defs><radialGradient id="atlasG"><stop offset="0%" stop-color="#fff3dc"/><stop offset="55%" stop-color="#f0a838"/><stop offset="100%" stop-color="#b45309"/></radialGradient></defs>
+                <line class="ln" x1="70" y1="60" x2="34" y2="32"/><line class="ln" x1="70" y1="60" x2="106" y2="36"/>
+                <line class="ln" x1="70" y1="60" x2="40" y2="90"/><line class="ln" x1="70" y1="60" x2="100" y2="88"/>
+                <line class="ln" x1="34" y1="32" x2="106" y2="36"/><line class="ln" x1="40" y1="90" x2="100" y2="88"/>
+                <circle class="nd lg pulse" cx="34" cy="32" r="3"/><circle class="nd pulse" cx="106" cy="36" r="3"/>
+                <circle class="nd pulse" cx="40" cy="90" r="3"/><circle class="nd lg pulse" cx="100" cy="88" r="3"/>
+                <circle class="core" cx="70" cy="60" r="13"/>
+              </svg>
+            </div>
+          </div>
+          <div class="av-meta">
+            <div class="av-pick">Concept E · presence</div>
+            <h3>Atlas</h3>
+            <div class="av-tag">the constellation</div>
+            <p class="av-desc">A core of light linked to drifting nodes — a visible “mind” mapping knowledge. Nodes brighten and quicken when it reasons through your question.</p>
+            <div class="av-scales">
+              <div class="s"><div class="holder"><div class="mini" style="transform:scale(.3)"><div class="const"><svg viewBox="0 0 140 120"><line class="ln" x1="70" y1="60" x2="34" y2="32"/><line class="ln" x1="70" y1="60" x2="106" y2="36"/><circle class="nd lg" cx="34" cy="32" r="3"/><circle class="nd" cx="106" cy="36" r="3"/><circle class="core" cx="70" cy="60" r="13" fill="#b45309"/></svg></div></div></div><small>Nav</small></div>
+              <div class="s"><div class="holder" style="color:var(--ink-3);font-family:var(--mono);font-size:10px;max-width:150px;text-align:left">Reads as “thinking” — strongest for the Q&amp;A moment.</div></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- LEARNING SCREEN LAYOUTS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Three Learning Screen layouts</h2>
+        <p>The student’s hero screen: slide + AI avatar + Q&amp;A chat + controls. Same parts, three spatial arrangements with different feels.</p>
+      </div>
+      <div class="pickline">Pick one as the default — the others can stay as toggles</div>
+      <div class="lay-grid">
+
+        <div class="lay-card">
+          <div class="lay-frame">
+            <div class="ph" style="width:34%;display:flex;align-items:center;justify-content:center">
+              <div class="mini-av"></div>
+            </div>
+            <div class="ph slide" style="flex:1"><span class="lbl">Slide 3 / 12</span></div>
+          </div>
+          <div class="av-pick">Layout 1</div>
+          <h3>Lecturer beside the board</h3>
+          <p>Avatar gets its own column on the left, slide dominates the right. Chat slides over the avatar column. Closest to a real lecturer standing at the board.</p>
+        </div>
+
+        <div class="lay-card">
+          <div class="lay-frame" style="background:#2a3142;border-color:#454d60">
+            <div class="ph slide" style="flex:1;position:relative"><span class="lbl">Slide 3 / 12</span>
+              <div class="mini-av" style="bottom:12px;right:12px;width:34px;height:34px"></div>
+            </div>
+          </div>
+          <div class="av-pick">Layout 2</div>
+          <h3>Cinema stage, avatar in-frame</h3>
+          <p>Slide fills a dark stage; the avatar floats picture-in-picture, lower-right. Most immersive — “sit back and watch”. Chat rises as an overlay panel.</p>
+        </div>
+
+        <div class="lay-card">
+          <div class="lay-frame" style="flex-direction:column">
+            <div class="ph slide" style="flex:1;position:relative"><span class="lbl">Slide 3 / 12</span></div>
+            <div class="ph" style="height:42px;display:flex;align-items:center;gap:8px;padding:0 10px">
+              <div class="mini-av" style="position:static;width:26px;height:26px"></div>
+              <div style="flex:1;height:8px;border-radius:4px;background:var(--line)"></div>
+            </div>
+          </div>
+          <div class="av-pick">Layout 3</div>
+          <h3>Avatar dock + chat rail</h3>
+          <p>Slide on top, a slim avatar “narration dock” below with the transcript, and Q&amp;A as a right-hand rail. Most information-dense and reading-friendly.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- NEXT -->
+    <div class="next">
+      <h2>What happens <em>next</em></h2>
+      <ol>
+        <li><b>You pick</b> an avatar (A–E) + a Learning Screen layout (1–3).</li>
+        <li><b>I build the full prototype</b> — both roles, every flow from the SRS, fully clickable.</li>
+        <li><b>Teacher side</b> — courses, chapters, uploads, script editor, generation pipeline, analytics &amp; heatmaps.</li>
+        <li><b>Student side</b> — enroll, learn, ask the AI, take quizzes, track progress.</li>
+        <li><b>Variations as toggles</b> — avatar, layout &amp; accent stay switchable so you can compare live.</li>
+        <li><b>Then we refine</b> — screen by screen, until it feels like a real classroom.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <footer>
+      <span>AI Lecturer Platform · HUST · SRS v1.0</span>
+      <span>Concept board — not final UI</span>
+    </footer>
+  </div>
+
+<script>
+  const btn=document.getElementById('speakBtn');
+  btn.addEventListener('click',()=>{
+    document.body.classList.toggle('speaking');
+    btn.lastChild.textContent=document.body.classList.contains('speaking')?'Speaking…':'Simulate speaking';
+  });
+</script>
+</body>
+</html>
