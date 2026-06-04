@@ -7,6 +7,7 @@ import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { Badge, Skeleton, Spinner, Empty } from "@/components/UI";
 import { ConfirmModal } from "@/components/Modal";
+import { QuizBuilder } from "@/components/QuizBuilder";
 import { Lumen } from "@/components/Lumen";
 import type { CourseDetail, Chapter, Slide, Material, Job } from "@/lib/types";
 
@@ -30,6 +31,7 @@ export default function ChapterAuthorPage() {
   const [savingScript, setSavingScript] = useState(false);
   const [delSlide, setDelSlide] = useState<Slide | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const chapter = course?.chapters.find((c) => String(c.id) === cid) ?? null;
@@ -231,6 +233,9 @@ export default function ChapterAuthorPage() {
           </div>
         </div>
         <div className="row" style={{ gap: 10 }}>
+          <button className="btn btn-ghost" onClick={() => setQuizOpen(true)}>
+            <Icon name="award" size={16} /> {chapter?.has_quiz ? "Edit quiz" : "Add quiz"}
+          </button>
           <button className="btn btn-ghost" onClick={generate} disabled={generating || slides.length === 0}>
             {generating ? <Spinner /> : <Icon name="sparkle" size={16} />}
             {generating ? "Generating…" : "Generate with AI"}
@@ -434,6 +439,13 @@ export default function ChapterAuthorPage() {
         body={`"${delSlide?.title || "Untitled"}" will be permanently removed from this chapter.`}
         confirmLabel="Delete"
         danger
+      />
+
+      <QuizBuilder
+        chapterId={Number(cid)}
+        open={quizOpen}
+        onClose={() => setQuizOpen(false)}
+        onSaved={loadCourse}
       />
     </div>
   );
