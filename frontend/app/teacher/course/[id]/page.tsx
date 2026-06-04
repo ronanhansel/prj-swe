@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { Badge, Stat, Skeleton } from "@/components/UI";
-import { Modal } from "@/components/Modal";
+import { Modal, ConfirmModal } from "@/components/Modal";
 import { AvatarConfigCard } from "@/components/AvatarConfigCard";
 import type { CourseDetail, Chapter } from "@/lib/types";
 
@@ -25,7 +25,36 @@ export default function CourseDetailPage() {
   const [renameVal, setRenameVal] = useState("");
   const [publishOpen, setPublishOpen] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  const [delChapter, setDelChapter] = useState<Chapter | null>(null);
+  const [delCourseOpen, setDelCourseOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  async function removeCourse() {
+    setBusy(true);
+    try {
+      await api.del(`/courses/${id}`);
+      toast("Course deleted", "good");
+      router.push("/teacher");
+    } catch {
+      toast("Could not delete course.", "bad");
+      setBusy(false);
+    }
+  }
+
+  async function removeChapter() {
+    if (!delChapter) return;
+    setBusy(true);
+    try {
+      await api.del(`/courses/${id}/chapters/${delChapter.id}`);
+      await load();
+      toast("Chapter deleted", "good");
+    } catch {
+      toast("Could not delete chapter.", "bad");
+    } finally {
+      setDelChapter(null);
+      setBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -147,6 +176,9 @@ export default function CourseDetailPage() {
               <Icon name="upload" size={16} /> Publish
             </button>
           )}
+          <button className="btn btn-icon btn-ghost" aria-label="Delete course" title="Delete course" onClick={() => setDelCourseOpen(true)}>
+            <Icon name="trash" size={16} />
+          </button>
         </div>
       </div>
 
@@ -224,6 +256,13 @@ export default function CourseDetailPage() {
                     }}
                   >
                     <Icon name="edit" size={16} />
+                  </button>
+                  <button
+                    className="btn btn-icon btn-ghost"
+                    aria-label="Delete chapter"
+                    onClick={() => setDelChapter(ch)}
+                  >
+                    <Icon name="trash" size={16} />
                   </button>
                   <button
                     className="btn btn-soft btn-sm"
@@ -306,6 +345,28 @@ export default function CourseDetailPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        open={delCourseOpen}
+        onClose={() => !busy && setDelCourseOpen(false)}
+        onConfirm={removeCourse}
+        title="Delete course?"
+        body={`"${course.name}" and all its chapters, slides, materials, and quizzes will be permanently deleted. This cannot be undone.`}
+        confirmLabel="Delete course"
+        danger
+        busy={busy}
+      />
+
+      <ConfirmModal
+        open={!!delChapter}
+        onClose={() => !busy && setDelChapter(null)}
+        onConfirm={removeChapter}
+        title="Delete chapter?"
+        body={`"${delChapter?.title || `Chapter ${delChapter?.order_index ?? ""}`}" and its slides, materials, and quiz will be permanently deleted.`}
+        confirmLabel="Delete chapter"
+        danger
+        busy={busy}
+      />
     </div>
   );
 }

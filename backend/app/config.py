@@ -42,6 +42,19 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     llm_max_retries: int = 2
 
+    # --- AI provider switch ---
+    # ai_provider: claude (local proxy) | groq | offline (canned sample answers)
+    ai_provider: str = "claude"
+    # tts_provider: browser (SpeechSynthesis) | groq (Orpheus, server-side audio)
+    tts_provider: str = "browser"
+
+    # --- Groq (OpenAI-compatible chat + Orpheus TTS) ---
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_tts_model: str = "canopylabs/orpheus-v1-english"
+    groq_tts_voice: str = "troy"
+
     # --- storage ---
     upload_dir: str = "./uploads"
 

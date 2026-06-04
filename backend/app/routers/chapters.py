@@ -118,11 +118,6 @@ def generate_lecture(
     db: Session = Depends(get_db),
 ) -> JobOut:
     chapter = _own_chapter(db, chapter_id, teacher)
-    if not chapter.slides:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "no_slides", "message": "Add at least one slide before generating the lecture."},
-        )
     job = jobs.create_job(db, chapter.id)
     background.add_task(jobs.run_generation, job.id)
     return JobOut.model_validate(job)

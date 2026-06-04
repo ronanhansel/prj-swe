@@ -35,6 +35,28 @@ def takeaways_user(title: str, script: str) -> str:
     )
 
 
+# ---------------- full-slide deck generation ----------------
+DECK_SYSTEM = (
+    "You are an expert instructional designer building a lecture chapter. From the "
+    "chapter topic and any source material, design a coherent slide deck. Return ONLY "
+    "a JSON array (no markdown, no prose, no code fences) of slide objects, each with: "
+    '"kicker" (<=4 word uppercase section label), "title" (short slide title), '
+    '"bullets" (3-5 concise points), "script" (60-110 word warm spoken narration that '
+    'explains the slide aloud, no markdown), and "takeaways" (exactly 3 short phrases). '
+    "Ground the content in the provided material when present; otherwise teach the topic "
+    "soundly. Progress logically from introduction to summary."
+)
+
+
+def deck_user(course: str, chapter: str, material: str, n: int) -> str:
+    src = material.strip()[:6000] if material.strip() else "(no source material provided — teach the topic from general knowledge)"
+    return (
+        f"Course: {course}\nChapter: {chapter}\nNumber of slides to produce: {n}\n\n"
+        f"Source material:\n{src}\n\n"
+        f"Return a JSON array of exactly {n} slide objects as specified."
+    )
+
+
 # ---------------- grounded Q&A ----------------
 QA_SYSTEM = (
     "You are Lumen, an AI teaching assistant embedded in a lecture. Answer the "

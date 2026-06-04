@@ -1,11 +1,13 @@
 """Student learning: chapter content access + progress sync (FR-52..FR-60, FR-79, FR-80)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import services
+from app.ai import llm_client
+from app.config import settings
 from app.db import get_db
 from app.deps import require_student
 from app.models import (
@@ -25,9 +27,22 @@ from app.schemas import (
     MaterialOut,
     ProgressSyncIn,
     SlideOut,
+    TTSIn,
 )
 
 router = APIRouter(prefix="/learn", tags=["learning"])
+
+
+@router.post("/tts")
+def tts(body: TTSIn, student: User = Depends(require_student)) -> Response:
+    """Synthesize narration audio server-side (Groq Orpheus 'troy')."""
+    if settings.tts_provider != "groq":
+        raise HTTPException(400, detail={"code": "tts_disabled", "message": "Server TTS is not enabled."})
+    try:
+        audio = llm_client.groq_tts(body.text)
+    except llm_client.LLMUnavailable:
+        raise HTTPException(503, detail={"code": "tts_unavailable", "message": "Text-to-speech is temporarily unavailable."})
+    return Response(content=audio, media_type="audio/wav")
 
 
 def _enrolled_course(db: Session, course_id: int, student: User) -> Course:

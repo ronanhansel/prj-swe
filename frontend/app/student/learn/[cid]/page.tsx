@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { speak, pause as ttsPause, resume as ttsResume, cancel as ttsCancel, warmVoices } from "@/lib/tts";
+import { speak, pause as ttsPause, resume as ttsResume, cancel as ttsCancel, warmVoices, configureTTS } from "@/lib/tts";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { Lumen } from "@/components/Lumen";
@@ -48,6 +48,10 @@ export default function LearnPage() {
   // load chapter
   useEffect(() => {
     warmVoices();
+    api
+      .get<{ tts_provider: string }>("/config")
+      .then((c) => configureTTS(c.tts_provider === "groq" ? "groq" : "browser"))
+      .catch(() => {});
     api
       .get<ChapterContent>(`/learn/chapters/${cid}`)
       .then((d) => {

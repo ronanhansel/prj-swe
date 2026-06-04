@@ -15,10 +15,12 @@ adapter is the single seam to swap for a richer provider later (NFR-MNT-03).
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 
 import httpx
 
+from app.ai import prompts
 from app.config import settings
 
 
@@ -64,7 +66,22 @@ def complete(
     max_tokens: int = 1024,
     temperature: float = 0.4,
 ) -> str:
-    """Blocking single-turn completion. Used by background script generation."""
+    """Blocking single-turn completion (dispatched by settings.ai_provider)."""
+    if settings.ai_provider == "offline":
+        return _offline_complete(system, user)
+    if settings.ai_provider == "groq":
+        return _groq_complete(system, user, max_tokens, temperature)
+    return _claude_complete(system, user, max_tokens=max_tokens, temperature=temperature)
+
+
+def _claude_complete(
+    system: str,
+    user: str,
+    *,
+    max_tokens: int = 1024,
+    temperature: float = 0.4,
+) -> str:
+    """Blocking single-turn completion via the local Claude proxy."""
     body = {
         "model": settings.anthropic_model,
         "max_tokens": max_tokens,
@@ -94,6 +111,23 @@ def complete(
 
 
 def stream(
+    system: str,
+    messages: list[dict],
+    *,
+    max_tokens: int = 1024,
+    temperature: float = 0.3,
+) -> Iterator[str]:
+    """Yield text deltas (dispatched by settings.ai_provider)."""
+    if settings.ai_provider == "offline":
+        yield from _offline_stream(system, messages)
+        return
+    if settings.ai_provider == "groq":
+        yield from _groq_stream(system, messages, max_tokens, temperature)
+        return
+    yield from _claude_stream(system, messages, max_tokens=max_tokens, temperature=temperature)
+
+
+def _claude_stream(
     system: str,
     messages: list[dict],
     *,
@@ -146,13 +180,22 @@ def stream(
 
     # Fallback: non-streaming single call.
     user_text = messages[-1]["content"] if messages else ""
-    text = complete(system, user_text, max_tokens=max_tokens, temperature=temperature)
+    text = _claude_complete(system, user_text, max_tokens=max_tokens, temperature=temperature)
     if text:
         yield text
 
 
 def health() -> bool:
-    """Quick reachability check for the /health endpoint."""
+    """Quick reachability check for the /health endpoint (provider-aware)."""
+    if settings.ai_provider == "offline":
+        return True
+    if settings.ai_provider == "groq":
+        try:
+            with httpx.Client(base_url=settings.groq_base_url, timeout=8.0) as client:
+                r = client.get("/models", headers={"authorization": f"Bearer {settings.groq_api_key}"})
+                return r.status_code == 200
+        except httpx.HTTPError:
+            return False
     try:
         with httpx.Client(
             base_url=settings.anthropic_base_url, timeout=8.0
@@ -169,3 +212,122 @@ def health() -> bool:
             return resp.status_code == 200
     except httpx.HTTPError:
         return False
+
+
+# ---------------- Groq (OpenAI-compatible chat + Orpheus TTS) ----------------
+def _groq_headers() -> dict[str, str]:
+    return {
+        "content-type": "application/json",
+        "authorization": f"Bearer {settings.groq_api_key}",
+    }
+
+
+def _groq_complete(system: str, user: str, max_tokens: int, temperature: float) -> str:
+    body = {
+        "model": settings.groq_model,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": False,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    try:
+        with httpx.Client(base_url=settings.groq_base_url, timeout=settings.llm_timeout_seconds) as c:
+            r = c.post("/chat/completions", headers=_groq_headers(), json=body)
+            r.raise_for_status()
+            return _extract_text(r.json())
+    except httpx.HTTPError as e:
+        raise LLMUnavailable(str(e))
+
+
+def _groq_stream(system: str, messages: list[dict], max_tokens: int, temperature: float) -> Iterator[str]:
+    body = {
+        "model": settings.groq_model,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+        "messages": [{"role": "system", "content": system}, *messages],
+    }
+    try:
+        with httpx.Client(base_url=settings.groq_base_url, timeout=settings.llm_timeout_seconds) as c:
+            with c.stream("POST", "/chat/completions", headers=_groq_headers(), json=body) as r:
+                r.raise_for_status()
+                got = False
+                for line in r.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    payload = line[len("data:"):].strip()
+                    if not payload or payload == "[DONE]":
+                        continue
+                    try:
+                        evt = json.loads(payload)
+                    except json.JSONDecodeError:
+                        continue
+                    delta = (evt.get("choices") or [{}])[0].get("delta", {}).get("content")
+                    if delta:
+                        got = True
+                        yield delta
+                if got:
+                    return
+    except httpx.HTTPError:
+        pass
+    user_text = messages[-1]["content"] if messages else ""
+    text = _groq_complete(system, user_text, max_tokens, temperature)
+    if text:
+        yield text
+
+
+def groq_tts(text: str) -> bytes:
+    """Synthesize speech via Groq Orpheus (voice from settings). Returns WAV bytes."""
+    body = {
+        "model": settings.groq_tts_model,
+        "voice": settings.groq_tts_voice,
+        "input": text,
+        "response_format": "wav",
+    }
+    try:
+        with httpx.Client(base_url=settings.groq_base_url, timeout=settings.llm_timeout_seconds) as c:
+            r = c.post("/audio/speech", headers=_groq_headers(), json=body)
+            r.raise_for_status()
+            return r.content
+    except httpx.HTTPError as e:
+        raise LLMUnavailable(str(e))
+
+
+# ---------------- offline (canned sample answers, no network) ----------------
+def _offline_complete(system: str, user: str) -> str:
+    u = user.lower()
+    if "json array" in u or "slide objects" in u:
+        return json.dumps([
+            {"kicker": "OVERVIEW", "title": "Introduction", "bullets": ["Why this topic matters", "What we'll cover", "How the pieces fit"], "script": "Welcome. In this chapter we map out the big picture before diving into detail, so you always know where each idea fits. This is a sample offline deck that mimics the AI without a live model.", "takeaways": ["Know the goal", "See the structure", "Stay oriented"]},
+            {"kicker": "CORE IDEA", "title": "The Key Concept", "bullets": ["Definition in plain terms", "A concrete example", "A common pitfall"], "script": "Here is the central idea, explained simply and tied to a concrete example so it sticks. We also flag a common pitfall to avoid. Sample offline narration.", "takeaways": ["Define it clearly", "Anchor with an example", "Avoid the pitfall"]},
+            {"kicker": "WRAP UP", "title": "Summary", "bullets": ["Recap of the main points", "How to practice", "What comes next"], "script": "To wrap up, we revisit the main points and suggest a quick way to practice before the next chapter. Sample offline narration.", "takeaways": ["Recap the essentials", "Practice deliberately", "Prepare for next"]},
+        ])
+    if "takeaway" in u:
+        return "Grasp the core idea\nConnect it to the bigger picture\nApply it with a quick example"
+    if "study suggestion" in u or system is prompts.SUGGEST_SYSTEM:
+        return (
+            "Review your most recent chapter for ten focused minutes today.\n"
+            "Re-take any quiz scoring under 80% to firm up weak spots.\n"
+            "Keep your streak alive with one short session."
+        )
+    m = re.search(r"Slide title:\s*(.+)", user)
+    title = m.group(1).strip() if m else "this topic"
+    return (
+        f"Let's talk about {title}. The key idea here is to connect each point into a "
+        "single clear thread you can follow. We start from the motivation, see why it "
+        "matters in practice, then walk through how the pieces fit together so the whole "
+        "picture makes sense. (Sample offline narration.)"
+    )
+
+
+def _offline_stream(system: str, messages: list[dict]) -> Iterator[str]:
+    answer = (
+        "Based on this chapter's materials, here is a concise answer. This is a sample "
+        "offline response that mimics the AI lecturer without calling a live model — see "
+        "the cited slides above for full detail."
+    )
+    for word in answer.split(" "):
+        yield word + " "

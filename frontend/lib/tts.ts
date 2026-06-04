@@ -2,12 +2,23 @@
 // No external TTS provider: the lecture narration is spoken locally by the
 // browser, with word-boundary callbacks driving the caption + avatar animation.
 
+import { api, getToken } from "@/lib/api";
+
 export interface SpeakOptions {
   lang?: string; // e.g. "en-US"
   rate?: number; // 0.5 - 2.0
   onBoundary?: (charIndex: number) => void;
   onEnd?: () => void;
   onStart?: () => void;
+}
+
+// "browser" = Web Speech API; "groq" = server-side Orpheus audio via /learn/tts.
+let provider: "browser" | "groq" = "browser";
+let audio: HTMLAudioElement | null = null;
+let epoch = 0; // invalidates in-flight Groq fetches on cancel/new speak
+
+export function configureTTS(p: "browser" | "groq"): void {
+  provider = p;
 }
 
 export function ttsSupported(): boolean {
@@ -27,6 +38,45 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
 let current: SpeechSynthesisUtterance | null = null;
 
 export function speak(text: string, opts: SpeakOptions = {}): void {
+  cancel();
+  if (provider === "groq" && text.trim()) {
+    speakGroq(text, opts);
+    return;
+  }
+  speakBrowser(text, opts);
+}
+
+function speakGroq(text: string, opts: SpeakOptions): void {
+  const mine = ++epoch;
+  opts.onStart?.();
+  const token = getToken();
+  fetch(`${api.base}/learn/tts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ text: text.slice(0, 1500) }),
+  })
+    .then(async (r) => {
+      if (!r.ok) throw new Error("tts");
+      const url = URL.createObjectURL(await r.blob());
+      if (mine !== epoch) return URL.revokeObjectURL(url); // cancelled while fetching
+      const a = new Audio(url);
+      audio = a;
+      a.ontimeupdate = () => {
+        if (a.duration && opts.onBoundary) opts.onBoundary(Math.floor((a.currentTime / a.duration) * text.length));
+      };
+      a.onended = () => {
+        URL.revokeObjectURL(url);
+        if (audio === a) audio = null;
+        opts.onEnd?.();
+      };
+      void a.play();
+    })
+    .catch(() => {
+      if (mine === epoch) speakBrowser(text, opts); // graceful fallback to browser voice
+    });
+}
+
+function speakBrowser(text: string, opts: SpeakOptions = {}): void {
   if (!ttsSupported() || !text.trim()) {
     // no speech engine: fire onEnd after an estimated reading delay so the
     // lecture still advances gracefully (slides-only fallback)
@@ -55,18 +105,31 @@ export function speak(text: string, opts: SpeakOptions = {}): void {
 }
 
 export function pause(): void {
+  if (audio) {
+    audio.pause();
+    return;
+  }
   if (ttsSupported() && window.speechSynthesis.speaking) {
     window.speechSynthesis.pause();
   }
 }
 
 export function resume(): void {
+  if (audio) {
+    void audio.play();
+    return;
+  }
   if (ttsSupported() && window.speechSynthesis.paused) {
     window.speechSynthesis.resume();
   }
 }
 
 export function cancel(): void {
+  epoch++;
+  if (audio) {
+    audio.pause();
+    audio = null;
+  }
   if (ttsSupported()) {
     window.speechSynthesis.cancel();
   }

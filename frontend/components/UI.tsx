@@ -72,8 +72,8 @@ export function Ring({
   const c = 2 * Math.PI * r;
   const off = c * (1 - pct / 100);
   return (
-    <div style={{ position: "relative", width: size, height: size }}>
-      <svg className="ring" width={size} height={size}>
+    <div style={{ position: "relative", width: size, height: size, border: "none", outline: "none" }}>
+      <svg className="ring" width={size} height={size} style={{ display: "block", border: "none", outline: "none" }}>
         <circle
           cx={size / 2}
           cy={size / 2}

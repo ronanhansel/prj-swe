@@ -86,6 +86,16 @@ def health_llm() -> dict:
     return {"llm_reachable": llm_client.health(), "model": settings.anthropic_model}
 
 
+@app.get(f"{settings.api_prefix}/config", tags=["meta"])
+def config() -> dict:
+    """Public runtime config the frontend reads to pick TTS/AI behavior."""
+    return {
+        "ai_provider": settings.ai_provider,
+        "tts_provider": settings.tts_provider,
+        "tts_voice": settings.groq_tts_voice,
+    }
+
+
 # ---------------- routers ----------------
 _routers = [
     auth.router,

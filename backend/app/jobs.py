@@ -7,6 +7,8 @@ LLM failure up to NFR-AVL-02's limit, and flips the chapter's script status.
 """
 from __future__ import annotations
 
+import json
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,7 @@ from app.models import (
     SCRIPT_PENDING,
     SCRIPT_PROCESSING,
     Chapter,
+    DocumentChunk,
     Job,
     Notification,
     Slide,
@@ -52,46 +55,46 @@ def run_generation(job_id: int) -> None:
             _fail(db, job, "Chapter not found")
             return
 
-        slides = list(
+        existing = list(
             db.scalars(
                 select(Slide)
                 .where(Slide.chapter_id == chapter.id)
                 .order_by(Slide.order_index)
             )
         )
-        if not slides:
-            _fail(db, job, "No slides to generate")
-            return
 
         job.attempts += 1
         job.status = JOB_PROCESSING
+        job.stage_label = "Reading chapter materials"
+        job.progress = 15
         db.commit()
 
         course = chapter.course
-        total = len(slides)
-        for i, slide in enumerate(slides):
-            job.stage_label = f"Generating narration {i + 1}/{total}"
-            job.progress = int((i / total) * 90)
-            db.commit()
+        n_slides = len(existing) if existing else 6
+        material = _chapter_material(db, chapter.id)
 
-            script = _generate_with_retry(
-                course.name, chapter.title, slide
-            )
-            slide.script = script
-            # derive lightweight takeaways from the generated script
-            try:
-                tk = llm_client.complete(
-                    prompts.SCRIPT_SYSTEM,
-                    prompts.takeaways_user(slide.title, script),
-                    max_tokens=120,
-                    temperature=0.3,
+        job.stage_label = "Designing slides with AI"
+        job.progress = 35
+        db.commit()
+
+        deck = _generate_deck_with_retry(course.name, chapter.title, material, n_slides)
+
+        # replace the chapter's slides with the AI-generated deck
+        for s in existing:
+            db.delete(s)
+        db.flush()
+        for i, sd in enumerate(deck):
+            db.add(
+                Slide(
+                    chapter_id=chapter.id,
+                    order_index=i,
+                    kicker=str(sd.get("kicker", ""))[:160],
+                    title=str(sd.get("title", ""))[:200],
+                    bullets=[str(b) for b in (sd.get("bullets") or [])][:6],
+                    script=str(sd.get("script", "")),
+                    takeaways=[str(t) for t in (sd.get("takeaways") or [])][:3],
                 )
-                slide.takeaways = [
-                    ln.strip(" -•\t") for ln in tk.splitlines() if ln.strip()
-                ][:3]
-            except llm_client.LLMUnavailable:
-                slide.takeaways = slide.takeaways or []
-            db.commit()
+            )
 
         job.progress = 100
         job.status = JOB_DONE
@@ -117,21 +120,48 @@ def run_generation(job_id: int) -> None:
         db.close()
 
 
-def _generate_with_retry(course_name: str, chapter_title: str, slide: Slide) -> str:
-    notes = "\n".join(slide.bullets or [])
+def _chapter_material(db: Session, chapter_id: int) -> str:
+    chunks = list(
+        db.scalars(
+            select(DocumentChunk.content)
+            .where(DocumentChunk.chapter_id == chapter_id)
+            .order_by(DocumentChunk.chunk_index)
+        )
+    )
+    return "\n\n".join(chunks)
+
+
+def _parse_deck(text: str) -> list[dict]:
+    """Tolerantly extract a JSON array of slide objects from the model output."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.strip("`")
+        t = t[t.find("\n") + 1:] if "\n" in t else t
+    start, end = t.find("["), t.rfind("]")
+    if start != -1 and end != -1 and end > start:
+        t = t[start:end + 1]
+    data = json.loads(t)
+    if not isinstance(data, list) or not data:
+        raise ValueError("deck is not a non-empty JSON array")
+    return [d for d in data if isinstance(d, dict)]
+
+
+def _generate_deck_with_retry(course_name: str, chapter_title: str, material: str, n: int) -> list[dict]:
     last: Exception | None = None
     for _ in range(_MAX_ATTEMPTS):
         try:
-            return llm_client.complete(
-                prompts.SCRIPT_SYSTEM,
-                prompts.script_user(
-                    course_name, chapter_title, slide.title, slide.bullets or [], notes
-                ),
-                max_tokens=400,
+            raw = llm_client.complete(
+                prompts.DECK_SYSTEM,
+                prompts.deck_user(course_name, chapter_title, material, n),
+                max_tokens=4096,
+                temperature=0.5,
             )
+            return _parse_deck(raw)
         except llm_client.LLMUnavailable as e:
             last = e
-    raise llm_client.LLMUnavailable(str(last) if last else "generation failed")
+        except (ValueError, json.JSONDecodeError) as e:
+            last = e
+    raise llm_client.LLMUnavailable(str(last) if last else "deck generation failed")
 
 
 def _fail(db: Session, job: Job, message: str) -> None:

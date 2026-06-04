@@ -177,6 +177,32 @@ def publish_course(
     return _detail(db, course)
 
 
+@router.delete("/{course_id}", status_code=204)
+def delete_course(
+    course_id: int,
+    teacher: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+) -> None:
+    course = _own_course(db, course_id, teacher)
+    db.delete(course)
+    db.commit()
+
+
+@router.delete("/{course_id}/chapters/{chapter_id}", status_code=204)
+def delete_chapter(
+    course_id: int,
+    chapter_id: int,
+    teacher: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+) -> None:
+    course = _own_course(db, course_id, teacher)
+    chapter = db.get(Chapter, chapter_id)
+    if not chapter or chapter.course_id != course.id:
+        raise HTTPException(404, detail={"code": "not_found", "message": "Chapter not found."})
+    db.delete(chapter)
+    db.commit()
+
+
 def _detail(db: Session, course: Course) -> CourseDetailOut:
     base = services.build_course_out(db, course)
     chapters = sorted(course.chapters, key=lambda c: c.order_index)

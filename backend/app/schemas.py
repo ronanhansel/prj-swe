@@ -166,6 +166,10 @@ class ProgressSyncIn(BaseModel):
     replayed_slide: int | None = None
 
 
+class TTSIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1500)
+
+
 # ---------------- quiz ----------------
 class QuizQuestionIn(BaseModel):
     type: str = "mc"
