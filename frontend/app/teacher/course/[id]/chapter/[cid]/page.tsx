@@ -28,11 +28,16 @@ export default function ChapterAuthorPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [active, setActive] = useState(0);
   const [scriptDraft, setScriptDraft] = useState("");
+  const [titleDraft, setTitleDraft] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
   const [savingScript, setSavingScript] = useState(false);
+  const [editHtml, setEditHtml] = useState(false);
+  const [savingHtml, setSavingHtml] = useState(false);
   const [delSlide, setDelSlide] = useState<Slide | null>(null);
   const [uploading, setUploading] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const slideFrameRef = useRef<HTMLDivElement>(null);
 
   const chapter = course?.chapters.find((c) => String(c.id) === cid) ?? null;
 
@@ -65,10 +70,22 @@ export default function ChapterAuthorPage() {
     loadChapter();
   }, [loadCourse, loadChapter]);
 
-  // keep the script editor in sync with the selected slide
+  // keep drafts in sync with the selected slide; reset HTML edit mode on slide change
   useEffect(() => {
-    if (slides && slides[active]) setScriptDraft(slides[active].script);
+    if (slides && slides[active]) {
+      setScriptDraft(slides[active].script);
+      setTitleDraft(slides[active].title);
+    }
+    setEditHtml(false);
   }, [slides, active]);
+
+  // seed contenteditable with the slide's current HTML when edit mode opens
+  useEffect(() => {
+    if (editHtml && slideFrameRef.current && slides?.[active]) {
+      slideFrameRef.current.innerHTML = slides[active].html;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editHtml]);
 
   // poll an in-flight generation job until it settles
   useEffect(() => {
@@ -125,6 +142,43 @@ export default function ChapterAuthorPage() {
       toast("Could not save script.", "bad");
     } finally {
       setSavingScript(false);
+    }
+  }
+
+  async function saveTitle() {
+    if (!slides?.[active]) return;
+    const trimmed = titleDraft.trim();
+    if (trimmed === slides[active].title) return;
+    setSavingTitle(true);
+    try {
+      const updated = await api.put<Slide>(
+        `/chapters/${cid}/slides/${slides[active].id}/title`,
+        { title: trimmed }
+      );
+      setSlides((s) => s!.map((x) => (x.id === updated.id ? updated : x)));
+    } catch {
+      toast("Could not rename slide.", "bad");
+    } finally {
+      setSavingTitle(false);
+    }
+  }
+
+  async function saveHtml() {
+    if (!slides?.[active] || !slideFrameRef.current) return;
+    setSavingHtml(true);
+    try {
+      const html = slideFrameRef.current.innerHTML;
+      const updated = await api.put<Slide>(
+        `/chapters/${cid}/slides/${slides[active].id}/html`,
+        { html }
+      );
+      setSlides((s) => s!.map((x) => (x.id === updated.id ? updated : x)));
+      setEditHtml(false);
+      toast("Slide saved", "good");
+    } catch {
+      toast("Could not save slide.", "bad");
+    } finally {
+      setSavingHtml(false);
     }
   }
 
@@ -195,8 +249,7 @@ export default function ChapterAuthorPage() {
       <div className="page page-wide">
         <Skeleton w="40%" h={32} />
         <div style={{ height: 22 }} />
-        <div className="grid" style={{ gridTemplateColumns: "260px 1fr 300px" }}>
-          <Skeleton h={320} />
+        <div className="grid" style={{ gridTemplateColumns: "280px 1fr" }}>
           <Skeleton h={320} />
           <Skeleton h={320} />
         </div>
@@ -261,78 +314,189 @@ export default function ChapterAuthorPage() {
 
       <div
         className="grid"
-        style={{ gridTemplateColumns: "240px 1fr 300px", alignItems: "start", gap: 18 }}
+        style={{ gridTemplateColumns: "280px 1fr", alignItems: "start", gap: 18 }}
       >
-        {/* slide list */}
-        <div className="card card-pad col" style={{ gap: 8 }}>
-          <div className="row between" style={{ marginBottom: 4 }}>
-            <span className="kicker">Slides</span>
-            <button className="btn btn-icon btn-soft" style={{ width: 28, height: 28 }} onClick={addSlide} aria-label="Add slide">
-              <Icon name="plus" size={15} />
-            </button>
-          </div>
-          {slides.length === 0 ? (
-            <p className="dim" style={{ fontSize: 13, padding: "8px 2px" }}>
-              No slides yet. Add one to start.
-            </p>
-          ) : (
-            slides.map((s, i) => (
-              <button
-                key={s.id}
-                className="row"
-                onClick={() => setActive(i)}
-                style={{
-                  gap: 10,
-                  padding: "9px 10px",
-                  borderRadius: "var(--r-sm)",
-                  textAlign: "left",
-                  width: "100%",
-                  background: i === active ? "var(--accent-wash)" : "transparent",
-                  border: "none",
-                }}
-              >
-                <span
-                  className="mono"
-                  style={{
-                    fontSize: 11,
-                    color: i === active ? "var(--accent)" : "var(--ink-4)",
-                    minWidth: 16,
-                  }}
-                >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span
-                  style={{
-                    fontSize: 13,
-                    fontWeight: i === active ? 600 : 500,
-                    color: i === active ? "var(--accent)" : "var(--ink-2)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {s.title || "Untitled"}
-                </span>
-                {s.script ? null : (
-                  <span className="pip" style={{ background: "var(--warn)", marginLeft: "auto" }} />
-                )}
+        {/* left column: slides list + materials stacked */}
+        <div className="col" style={{ gap: 14 }}>
+          <div className="card card-pad col" style={{ gap: 8 }}>
+            <div className="row between" style={{ marginBottom: 4 }}>
+              <span className="kicker">Slides</span>
+              <button className="btn btn-icon btn-soft" style={{ width: 28, height: 28 }} onClick={addSlide} aria-label="Add slide">
+                <Icon name="plus" size={15} />
               </button>
-            ))
-          )}
+            </div>
+            {slides.length === 0 ? (
+              <p className="dim" style={{ fontSize: 13, padding: "8px 2px" }}>
+                No slides yet. Add one to start.
+              </p>
+            ) : (
+              slides.map((s, i) => (
+                <button
+                  key={s.id}
+                  className="row"
+                  onClick={() => setActive(i)}
+                  style={{
+                    gap: 10,
+                    padding: "9px 10px",
+                    borderRadius: "var(--r-sm)",
+                    textAlign: "left",
+                    width: "100%",
+                    background: i === active ? "var(--accent-wash)" : "transparent",
+                    border: "none",
+                  }}
+                >
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: 11,
+                      color: i === active ? "var(--accent)" : "var(--ink-4)",
+                      minWidth: 16,
+                    }}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 13,
+                      fontWeight: i === active ? 600 : 500,
+                      color: i === active ? "var(--accent)" : "var(--ink-2)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {s.title || "Untitled"}
+                  </span>
+                  {s.script ? null : (
+                    <span className="pip" style={{ background: "var(--warn)", marginLeft: "auto" }} />
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="card card-pad col" style={{ gap: 12 }}>
+            <div className="row between">
+              <span className="kicker">Materials</span>
+              <button
+                className="btn btn-icon btn-soft"
+                style={{ width: 28, height: 28 }}
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+                aria-label="Upload material"
+              >
+                {uploading ? <Spinner /> : <Icon name="upload" size={15} />}
+              </button>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.ppt,.pptx"
+              hidden
+              onChange={onUpload}
+            />
+            <p className="dim" style={{ fontSize: 12, marginTop: -4 }}>
+              PDF / DOC / PPT — text is extracted and indexed so Lumen can answer questions grounded in these files.
+            </p>
+            {materials.length === 0 ? (
+              <p className="dim" style={{ fontSize: 13 }}>No materials uploaded.</p>
+            ) : (
+              <div className="col" style={{ gap: 8 }}>
+                {materials.map((m) => (
+                  <div key={m.id} className="row between" style={{ gap: 8 }}>
+                    <div className="row" style={{ gap: 9, minWidth: 0 }}>
+                      <Icon name="file" size={16} style={{ color: "var(--accent)", flex: "none" }} />
+                      <div className="col" style={{ minWidth: 0 }}>
+                        <span style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {m.file_name}
+                        </span>
+                        <span className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)", textTransform: "uppercase" }}>
+                          {m.file_type} · {(m.size_bytes / 1024).toFixed(0)} KB
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      className="btn btn-icon btn-ghost"
+                      style={{ width: 30, height: 30 }}
+                      onClick={() => deleteMaterial(m)}
+                      aria-label="Delete material"
+                    >
+                      <Icon name="x" size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* slide editor */}
+        {/* right column: slide editor */}
         <div className="card card-pad col" style={{ gap: 16, minHeight: 360 }}>
           {!slide ? (
             <Empty title="No slide selected" hint="Add a slide to begin authoring." />
           ) : (
             <>
+              {/* slide preview / edit frame */}
+              <div style={{ position: "relative" }}>
+                <div className="slide-frame" style={{ borderRadius: "var(--r-sm)" }}>
+                  {slide.html ? (
+                    editHtml ? (
+                      <div
+                        ref={slideFrameRef}
+                        className="slide-html"
+                        contentEditable
+                        suppressContentEditableWarning
+                        style={{ outline: "2px solid var(--accent)", cursor: "text" }}
+                      />
+                    ) : (
+                      <div className="slide-html" dangerouslySetInnerHTML={{ __html: slide.html }} />
+                    )
+                  ) : (
+                    <div className="slide-card">
+                      <div className="kicker" style={{ color: "var(--ink-3)" }}>{slide.kicker || "Slide"}</div>
+                      <h1 className="display slide-title">{slide.title || "Untitled slide"}</h1>
+                      {slide.bullets.length > 0 && (
+                        <ul className="slide-bullets">
+                          {slide.bullets.map((b, i) => <li key={i}>{b}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {slide.html && (
+                  <div style={{ position: "absolute", top: 8, right: 8, display: "flex", gap: 6 }}>
+                    {editHtml ? (
+                      <>
+                        <button className="btn btn-ghost btn-sm" onClick={() => setEditHtml(false)}>
+                          Cancel
+                        </button>
+                        <button className="btn btn-primary btn-sm" onClick={saveHtml} disabled={savingHtml}>
+                          {savingHtml ? "Saving…" : "Save slide"}
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn btn-soft btn-sm" onClick={() => setEditHtml(true)}>
+                        <Icon name="edit" size={14} /> Edit slide
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="row between">
-                <div className="col" style={{ gap: 4 }}>
+                <div className="col" style={{ gap: 4, flex: 1, minWidth: 0 }}>
                   <span className="kicker">{slide.kicker || "Slide"}</span>
-                  <span className="display" style={{ fontSize: 22, fontWeight: 500 }}>
-                    {slide.title || "Untitled slide"}
-                  </span>
+                  <input
+                    className="input"
+                    style={{ fontSize: 20, fontWeight: 600, padding: "4px 8px" }}
+                    value={titleDraft}
+                    disabled={savingTitle}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    onBlur={saveTitle}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); } }}
+                    placeholder="Slide title"
+                    aria-label="Slide title"
+                  />
                 </div>
                 <button className="btn btn-icon btn-ghost" onClick={() => setDelSlide(slide)} aria-label="Delete slide">
                   <Icon name="trash" size={16} />
@@ -385,50 +549,6 @@ export default function ChapterAuthorPage() {
             </>
           )}
         </div>
-
-        {/* materials */}
-        <div className="card card-pad col" style={{ gap: 12 }}>
-          <div className="row between">
-            <span className="kicker">Materials</span>
-            <button className="btn btn-icon btn-soft" style={{ width: 28, height: 28 }} onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Upload material">
-              {uploading ? <Spinner /> : <Icon name="upload" size={15} />}
-            </button>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".pdf,.doc,.docx,.ppt,.pptx"
-            hidden
-            onChange={onUpload}
-          />
-          <p className="dim" style={{ fontSize: 12, marginTop: -4 }}>
-            PDF / DOC / PPT — text is extracted and indexed so Lumen can answer questions grounded in these files.
-          </p>
-          {materials.length === 0 ? (
-            <p className="dim" style={{ fontSize: 13 }}>No materials uploaded.</p>
-          ) : (
-            <div className="col" style={{ gap: 8 }}>
-              {materials.map((m) => (
-                <div key={m.id} className="row between" style={{ gap: 8 }}>
-                  <div className="row" style={{ gap: 9, minWidth: 0 }}>
-                    <Icon name="file" size={16} style={{ color: "var(--accent)", flex: "none" }} />
-                    <div className="col" style={{ minWidth: 0 }}>
-                      <span style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {m.file_name}
-                      </span>
-                      <span className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)", textTransform: "uppercase" }}>
-                        {m.file_type} · {(m.size_bytes / 1024).toFixed(0)} KB
-                      </span>
-                    </div>
-                  </div>
-                  <button className="btn btn-icon btn-ghost" style={{ width: 30, height: 30 }} onClick={() => deleteMaterial(m)} aria-label="Delete material">
-                    <Icon name="x" size={15} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
       <ConfirmModal
@@ -450,4 +570,3 @@ export default function ChapterAuthorPage() {
     </div>
   );
 }
-

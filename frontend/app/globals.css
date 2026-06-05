@@ -1287,12 +1287,79 @@ a {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 22px;
-  text-align: center;
-  padding: 12px 0;
+  gap: 16px;
+  background: #000;
+  padding: 20px 24px;
 }
+
+/* 16:9 slide frame */
+.slide-frame {
+  width: 100%;
+  max-width: min(900px, calc((100vh - 220px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  background: #1a1410;
+  overflow: hidden;
+  flex: none;
+  position: relative;
+  container-type: size;
+  container-name: slide;
+}
+.slide-html {
+  width: 100%;
+  height: 100%;
+}
+
+/* legacy fallback for slides without html */
 .slide-card {
-  max-width: 660px;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8% 10%;
+  box-sizing: border-box;
+}
+
+/* caption bar: avatar left, text right */
+.slide-caption-bar {
+  width: 100%;
+  max-width: min(900px, calc((100vh - 220px) * 16 / 9));
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex: none;
+}
+.slide-caption-bar .caption {
+  flex: 1;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.6;
+  height: calc(2 * 1.6em);
+  overflow: hidden;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.caption-line {
+  margin: 0;
+  min-height: 1.6em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.caption-line--prev {
+  opacity: 0.4;
+}
+.caption-word {
+  display: inline;
+}
+.caption-word--active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 3px;
+  padding: 0 3px;
+  margin: 0 -1px;
 }
 .slide-title {
   font-size: 34px;
@@ -1546,6 +1613,156 @@ a {
 .heat-i {
   font-size: 9px;
   color: var(--ink-4);
+}
+
+/* ---------- sl-* slide template library ---------- */
+/* All templates live inside .slide-frame (container-type: size).
+   Font sizes use cqw so they scale with the frame, not the viewport. */
+
+.sl-slide {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7% 9%;
+  box-sizing: border-box;
+  color: #f3ece1;
+  font-family: inherit;
+  overflow: hidden;
+}
+
+/* shared text atoms */
+.sl-kicker {
+  font-size: 1.1cqw;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-3);
+  margin: 0 0 0.6em;
+}
+.sl-title {
+  font-size: 3.2cqw;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #fff;
+  line-height: 1.1;
+  margin: 0 0 0.5em;
+}
+.sl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+}
+.sl-list li {
+  font-size: 1.55cqw;
+  color: #e3d9cb;
+  padding-left: 1.4em;
+  position: relative;
+  line-height: 1.45;
+}
+.sl-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 0.45em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: var(--accent-3);
+}
+
+/* T1 – bullets (default) */
+.sl-bullets { /* inherits .sl-slide */ }
+
+/* T2 – hero/intro */
+.sl-hero {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 1em;
+}
+.sl-overline {
+  font-size: 1cqw;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--accent-3);
+  margin: 0;
+}
+.sl-hero-title {
+  font-size: 4.8cqw;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #fff;
+  line-height: 1.05;
+  margin: 0;
+}
+.sl-tagline {
+  font-size: 1.6cqw;
+  color: #c8bdad;
+  margin: 0;
+  max-width: 36em;
+}
+
+/* T3 – quote */
+.sl-quote {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 1.2em;
+}
+.sl-blockquote {
+  font-size: 2.4cqw;
+  font-style: italic;
+  color: #f3ece1;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 32em;
+  quotes: "\201C""\201D";
+}
+.sl-blockquote::before { content: open-quote; }
+.sl-blockquote::after  { content: close-quote; }
+.sl-cite {
+  font-size: 1.2cqw;
+  color: var(--accent-3);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+/* T4 – two-column */
+.sl-two-col {
+  flex-direction: row;
+  gap: 6%;
+  align-items: flex-start;
+  padding-top: 8%;
+}
+.sl-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  min-width: 0;
+}
+.sl-col .sl-title {
+  font-size: 2.4cqw;
+  margin-bottom: 0.5em;
+}
+.sl-col .sl-list li {
+  font-size: 1.4cqw;
+}
+
+/* divider accent used in some templates */
+.sl-divider {
+  width: 3em;
+  height: 3px;
+  background: var(--accent);
+  border: none;
+  border-radius: 2px;
+  margin: 0.4em 0 0.8em;
 }
 
 /* ---------- responsive (student golden path ≥375px) ---------- */

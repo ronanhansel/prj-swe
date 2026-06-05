@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     groq_model: str = "llama-3.3-70b-versatile"
     groq_tts_model: str = "canopylabs/orpheus-v1-english"
     groq_tts_voice: str = "troy"
+    # Selectable Orpheus personas (canopylabs/orpheus-v1-english). The teacher
+    # picks one per course; the student narration synthesizes with it.
+    tts_voices: list[str] = ["autumn", "diana", "hannah", "austin", "daniel", "troy"]
+
+    # --- server ---
+    port: int = 2623
 
     # --- storage ---
     upload_dir: str = "./uploads"

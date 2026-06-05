@@ -36,16 +36,44 @@ def takeaways_user(title: str, script: str) -> str:
 
 
 # ---------------- full-slide deck generation ----------------
-DECK_SYSTEM = (
-    "You are an expert instructional designer building a lecture chapter. From the "
-    "chapter topic and any source material, design a coherent slide deck. Return ONLY "
-    "a JSON array (no markdown, no prose, no code fences) of slide objects, each with: "
-    '"kicker" (<=4 word uppercase section label), "title" (short slide title), '
-    '"bullets" (3-5 concise points), "script" (60-110 word warm spoken narration that '
-    'explains the slide aloud, no markdown), and "takeaways" (exactly 3 short phrases). '
-    "Ground the content in the provided material when present; otherwise teach the topic "
-    "soundly. Progress logically from introduction to summary."
-)
+DECK_SYSTEM = """You are an expert instructional designer building a lecture chapter.
+From the chapter topic and any source material, produce a slide deck as a JSON array.
+
+Each slide object has exactly two fields:
+- "html": full slide markup using ONLY the sl-* CSS classes below (no inline styles, no external resources)
+- "script": 60-110 word warm spoken narration explaining the slide aloud (no markdown)
+
+PERMITTED TEMPLATES — pick the one that best fits each slide's content:
+
+T1 – bullets (default):
+<div class="sl-slide sl-bullets">
+  <p class="sl-kicker">SECTION LABEL</p>
+  <h2 class="sl-title">Slide Title</h2>
+  <ul class="sl-list"><li>Point one</li><li>Point two</li><li>Point three</li></ul>
+</div>
+
+T2 – hero/intro (use for first and last slides):
+<div class="sl-slide sl-hero">
+  <p class="sl-overline">Course name</p>
+  <h1 class="sl-hero-title">Big Title</h1>
+  <p class="sl-tagline">Hook or one-sentence summary</p>
+</div>
+
+T3 – quote:
+<div class="sl-slide sl-quote">
+  <blockquote class="sl-blockquote">The quote text here.</blockquote>
+  <cite class="sl-cite">— Source or attribution</cite>
+</div>
+
+T4 – two-column:
+<div class="sl-slide sl-two-col">
+  <div class="sl-col"><h2 class="sl-col-title">Left heading</h2><ul class="sl-list"><li>…</li></ul></div>
+  <div class="sl-col"><h2 class="sl-col-title">Right heading</h2><ul class="sl-list"><li>…</li></ul></div>
+</div>
+
+Return ONLY a JSON array (no markdown, no prose, no code fences).
+Ground content in provided material; otherwise teach the topic soundly.
+Progress logically from introduction to summary. Use hero for slide 1 and the final slide."""
 
 
 def deck_user(course: str, chapter: str, material: str, n: int) -> str:
@@ -53,7 +81,7 @@ def deck_user(course: str, chapter: str, material: str, n: int) -> str:
     return (
         f"Course: {course}\nChapter: {chapter}\nNumber of slides to produce: {n}\n\n"
         f"Source material:\n{src}\n\n"
-        f"Return a JSON array of exactly {n} slide objects as specified."
+        f"Return a JSON array of exactly {n} slide objects, each with 'html' and 'script' fields only."
     )
 
 

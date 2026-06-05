@@ -14,9 +14,14 @@ adapter is the single seam to swap for a richer provider later (NFR-MNT-03).
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import io
 import json
+import os
 import re
 from collections.abc import Iterator
+from pathlib import Path
 
 import httpx
 
@@ -279,11 +284,36 @@ def _groq_stream(system: str, messages: list[dict], max_tokens: int, temperature
         yield text
 
 
-def groq_tts(text: str) -> bytes:
-    """Synthesize speech via Groq Orpheus (voice from settings). Returns WAV bytes."""
+def groq_tts(text: str, voice: str | None = None) -> bytes:
+    """Synthesize speech via Groq Orpheus. Returns WAV bytes."""
+    wav, _ = groq_tts_with_timings(text, voice=voice)
+    return wav
+
+
+def _tts_cache_path(text: str, voice: str) -> Path:
+    key = hashlib.sha256(f"{voice}:{text}".encode()).hexdigest()[:24]
+    cache_dir = Path(settings.upload_dir) / "tts_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return cache_dir / key
+
+
+def groq_tts_with_timings(text: str, voice: str | None = None) -> tuple[bytes, list[dict]]:
+    """Synthesize via Groq Orpheus + Whisper word timestamps; disk-cached.
+
+    Returns (wav_bytes, [{word, start, end}, ...]).
+    On cache hit both network calls are skipped entirely.
+    """
+    resolved_voice = voice or settings.groq_tts_voice
+    cache = _tts_cache_path(text, resolved_voice)
+    wav_path = cache.with_suffix(".wav")
+    timing_path = cache.with_suffix(".json")
+
+    if wav_path.exists() and timing_path.exists():
+        return wav_path.read_bytes(), json.loads(timing_path.read_text())
+
     body = {
         "model": settings.groq_tts_model,
-        "voice": settings.groq_tts_voice,
+        "voice": resolved_voice,
         "input": text,
         "response_format": "wav",
     }
@@ -291,9 +321,34 @@ def groq_tts(text: str) -> bytes:
         with httpx.Client(base_url=settings.groq_base_url, timeout=settings.llm_timeout_seconds) as c:
             r = c.post("/audio/speech", headers=_groq_headers(), json=body)
             r.raise_for_status()
-            return r.content
+            wav = r.content
     except httpx.HTTPError as e:
         raise LLMUnavailable(str(e))
+
+    timings: list[dict] = []
+    try:
+        with httpx.Client(base_url=settings.groq_base_url, timeout=settings.llm_timeout_seconds) as c:
+            r = c.post(
+                "/audio/transcriptions",
+                headers={"authorization": f"Bearer {settings.groq_api_key}"},
+                files={"file": ("audio.wav", io.BytesIO(wav), "audio/wav")},
+                data={
+                    "model": "whisper-large-v3-turbo",
+                    "response_format": "verbose_json",
+                    "timestamp_granularities[]": "word",
+                },
+            )
+            if r.status_code == 200:
+                timings = [
+                    {"word": w.get("word", "").strip(), "start": w.get("start", 0.0), "end": w.get("end", 0.0)}
+                    for w in r.json().get("words", [])
+                ]
+    except httpx.HTTPError:
+        pass
+
+    wav_path.write_bytes(wav)
+    timing_path.write_text(json.dumps(timings))
+    return wav, timings
 
 
 # ---------------- offline (canned sample answers, no network) ----------------

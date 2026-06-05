@@ -88,11 +88,8 @@ def run_generation(job_id: int) -> None:
                 Slide(
                     chapter_id=chapter.id,
                     order_index=i,
-                    kicker=str(sd.get("kicker", ""))[:160],
-                    title=str(sd.get("title", ""))[:200],
-                    bullets=[str(b) for b in (sd.get("bullets") or [])][:6],
+                    html=str(sd.get("html", "")),
                     script=str(sd.get("script", "")),
-                    takeaways=[str(t) for t in (sd.get("takeaways") or [])][:3],
                 )
             )
 

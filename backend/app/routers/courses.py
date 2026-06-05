@@ -90,12 +90,8 @@ def update_course(
         course.name = body.name.strip()
     if body.avatar_name is not None:
         course.avatar_name = body.avatar_name
-    if body.voice_language is not None:
-        course.voice_language = body.voice_language
-    if body.voice_accent is not None:
-        course.voice_accent = body.voice_accent
-    if body.speech_rate is not None:
-        course.speech_rate = body.speech_rate
+    if body.voice_persona is not None:
+        course.voice_persona = body.voice_persona
     db.commit()
     db.refresh(course)
     return _detail(db, course)
@@ -110,9 +106,7 @@ def configure_avatar(
 ) -> CourseDetailOut:
     course = _own_course(db, course_id, teacher)
     course.avatar_name = body.avatar_name
-    course.voice_language = body.voice_language
-    course.voice_accent = body.voice_accent
-    course.speech_rate = body.speech_rate
+    course.voice_persona = body.voice_persona
     db.commit()
     db.refresh(course)
     return _detail(db, course)

@@ -1,8 +1,9 @@
 // Typed fetch wrapper for the AI Lecturer backend.
-// The backend runs on :8080 (port 8000 is reserved for the local Claude proxy).
+// Configure the backend URL via NEXT_PUBLIC_API_BASE in .env.local.
+// Default: port 2623. Port 8000 is reserved for the local Claude proxy.
 
 const BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8080/api/v1";
+  process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:2623/api/v1";
 
 const TOKEN_KEY = "ail_token";
 

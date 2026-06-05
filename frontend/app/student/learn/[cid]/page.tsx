@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { speak, pause as ttsPause, resume as ttsResume, cancel as ttsCancel, warmVoices, configureTTS } from "@/lib/tts";
+import { speak, pause as ttsPause, resume as ttsResume, cancel as ttsCancel, warmVoices, configureTTS, setRate } from "@/lib/tts";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { Lumen } from "@/components/Lumen";
@@ -21,6 +21,15 @@ export default function LearnPage() {
   const [playing, setPlaying] = useState(false);
   const [caption, setCaption] = useState(0);
   const [ask, setAsk] = useState(false);
+  const [speed, setSpeed] = useState(1.0);
+  const SPEEDS = [1.0, 1.25, 1.5, 1.75, 2.0];
+  const cycleSpeed = useCallback(() => {
+    setSpeed((prev) => {
+      const next = SPEEDS[(SPEEDS.indexOf(prev) + 1) % SPEEDS.length];
+      setRate(next);
+      return next;
+    });
+  }, []);
 
   const idxRef = useRef(0);
   const dataRef = useRef<ChapterContent | null>(null);
@@ -28,6 +37,30 @@ export default function LearnPage() {
   const maxIdx = useRef(0);
   const started = useRef(false); // an utterance is in progress (speaking or paused)
   const seconds = useRef(0);
+
+  // Pre-group script words into fixed-width lines so the 2-line display never shifts mid-line.
+  const captionLines = useMemo<string[][]>(() => {
+    const script = data?.slides[idx]?.script ?? "";
+    if (!script) return [];
+    const words = script.split(" ");
+    const CHARS = 50;
+    const lines: string[][] = [];
+    let cur: string[] = [];
+    let len = 0;
+    for (const w of words) {
+      const add = (cur.length ? 1 : 0) + w.length;
+      if (len + add > CHARS && cur.length > 0) {
+        lines.push(cur);
+        cur = [w];
+        len = w.length;
+      } else {
+        cur.push(w);
+        len += add;
+      }
+    }
+    if (cur.length) lines.push(cur);
+    return lines;
+  }, [data, idx]);
 
   const sync = useCallback((replayed?: number) => {
     const d = dataRef.current;
@@ -92,8 +125,7 @@ export default function LearnPage() {
       started.current = true;
       setPlaying(true);
       speak(d.slides[i].script, {
-        lang: d.avatar.voice_language,
-        rate: d.avatar.speech_rate,
+        voice: d.avatar.voice_persona,
         onBoundary: (c) => setCaption(c),
         onEnd: () => {
           started.current = false;
@@ -186,18 +218,58 @@ export default function LearnPage() {
           <div className="stage-main"><p className="dim">This chapter has no slides yet.</p></div>
         ) : (
           <div className="stage-main">
-            <div className="stage-lumen">
-              <Lumen size={132} state={playing ? "speaking" : "idle"} />
-            </div>
-            <div className="slide-card">
-              <div className="kicker">{slide.kicker || `Slide ${idx + 1}`}</div>
-              <h1 className="display slide-title">{slide.title}</h1>
-              {slide.bullets.length > 0 && (
-                <ul className="slide-bullets">
-                  {slide.bullets.map((b, i) => <li key={i}>{b}</li>)}
-                </ul>
+            <div className="slide-frame">
+              {slide.html ? (
+                <div className="slide-html" dangerouslySetInnerHTML={{ __html: slide.html }} />
+              ) : (
+                <div className="slide-card">
+                  <div className="kicker">{slide.kicker || `Slide ${idx + 1}`}</div>
+                  <h1 className="display slide-title">{slide.title}</h1>
+                  {slide.bullets.length > 0 && (
+                    <ul className="slide-bullets">
+                      {slide.bullets.map((b, i) => <li key={i}>{b}</li>)}
+                    </ul>
+                  )}
+                </div>
               )}
-              <p className="caption serif">{slide.script.slice(0, caption)}</p>
+            </div>
+            <div className="slide-caption-bar">
+              <Lumen size={52} state={playing ? "speaking" : "idle"} />
+              <div className="caption serif">{(() => {
+                if (!captionLines.length) return null;
+                // find active word index from char offset
+                const allWords = captionLines.flat();
+                let activeWord = allWords.length - 1;
+                let acc = 0;
+                for (let i = 0; i < allWords.length; i++) {
+                  acc += allWords[i].length + 1;
+                  if (acc > caption) { activeWord = i; break; }
+                }
+                // which line contains activeWord
+                let lineIdx = 0;
+                let wordCount = 0;
+                for (let l = 0; l < captionLines.length; l++) {
+                  wordCount += captionLines[l].length;
+                  if (activeWord < wordCount) { lineIdx = l; break; }
+                }
+                const prevLine = lineIdx > 0 ? captionLines[lineIdx - 1] : null;
+                const curLine = captionLines[lineIdx];
+                let lineStart = 0;
+                for (let l = 0; l < lineIdx; l++) lineStart += captionLines[l].length;
+                const activeInLine = activeWord - lineStart;
+                return (
+                  <>
+                    <p className="caption-line caption-line--prev">{prevLine ? prevLine.join(" ") : " "}</p>
+                    <p className="caption-line">
+                      {curLine.map((w, i) => (
+                        <span key={i} className={i === activeInLine ? "caption-word caption-word--active" : "caption-word"}>
+                          {w}{i < curLine.length - 1 ? " " : ""}
+                        </span>
+                      ))}
+                    </p>
+                  </>
+                );
+              })()}</div>
             </div>
           </div>
         )}
@@ -216,6 +288,9 @@ export default function LearnPage() {
             </button>
             <button className="ctrl ctrl-ask" onClick={openAsk} aria-label="Ask a question">
               <Icon name="chat" size={20} />
+            </button>
+            <button className="ctrl" onClick={cycleSpeed} aria-label={`Speed ${speed}x`} style={{ fontSize: "0.75rem", fontWeight: 600, minWidth: 36 }}>
+              {speed}×
             </button>
           </div>
         </footer>

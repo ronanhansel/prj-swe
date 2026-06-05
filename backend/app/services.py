@@ -47,9 +47,7 @@ def generate_join_code(db: Session) -> str:
 def avatar_of(course: Course) -> AvatarConfig:
     return AvatarConfig(
         avatar_name=course.avatar_name,
-        voice_language=course.voice_language,
-        voice_accent=course.voice_accent,
-        speech_rate=course.speech_rate,
+        voice_persona=course.voice_persona,
     )
 
 

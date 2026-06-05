@@ -49,9 +49,7 @@ class CourseCreateIn(BaseModel):
 class CourseUpdateIn(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     avatar_name: str | None = None
-    voice_language: str | None = None
-    voice_accent: str | None = None
-    speech_rate: float | None = Field(default=None, ge=0.5, le=2.0)
+    voice_persona: str | None = None
 
 
 class ChapterUpdateIn(BaseModel):
@@ -72,9 +70,7 @@ class ChapterOut(BaseModel):
 
 class AvatarConfig(BaseModel):
     avatar_name: str
-    voice_language: str
-    voice_accent: str
-    speech_rate: float
+    voice_persona: str
 
 
 class CourseOut(BaseModel):
@@ -104,10 +100,19 @@ class SlideOut(BaseModel):
     bullets: list[str]
     script: str
     takeaways: list[str]
+    html: str = ""
 
 
 class SlideScriptIn(BaseModel):
     script: str
+
+
+class SlideTitleIn(BaseModel):
+    title: str = Field(default="", max_length=200)
+
+
+class SlideHtmlIn(BaseModel):
+    html: str
 
 
 class SlideCreateIn(BaseModel):
@@ -116,6 +121,7 @@ class SlideCreateIn(BaseModel):
     bullets: list[str] = []
     script: str = ""
     takeaways: list[str] = []
+    html: str = ""
 
 
 # ---------------- materials ----------------
@@ -168,6 +174,12 @@ class ProgressSyncIn(BaseModel):
 
 class TTSIn(BaseModel):
     text: str = Field(min_length=1, max_length=1500)
+    voice: str | None = None  # Orpheus persona; falls back to the course/default
+
+
+class TTSOut(BaseModel):
+    audio_b64: str
+    timings: list[dict]  # [{word, start, end}] from Whisper; empty on browser fallback
 
 
 # ---------------- quiz ----------------

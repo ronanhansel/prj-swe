@@ -1,24 +1,38 @@
-// Browser Text-to-Speech narration via the Web Speech API (SpeechSynthesis).
-// No external TTS provider: the lecture narration is spoken locally by the
-// browser, with word-boundary callbacks driving the caption + avatar animation.
+// Lecture narration TTS. Two providers, chosen at runtime via configureTTS:
+//   "groq"    -> server-side Orpheus audio (per-course persona) over /learn/tts
+//   "browser" -> Web Speech API (SpeechSynthesis), also the fallback if Groq fails
+// Word-boundary callbacks drive the caption + avatar animation in both modes.
 
 import { api, getToken } from "@/lib/api";
 
 export interface SpeakOptions {
-  lang?: string; // e.g. "en-US"
-  rate?: number; // 0.5 - 2.0
+  lang?: string; // e.g. "en-US" (browser fallback only)
+  rate?: number; // 0.5 - 2.0 (browser fallback only)
+  voice?: string; // Orpheus persona id (groq provider)
   onBoundary?: (charIndex: number) => void;
   onEnd?: () => void;
   onStart?: () => void;
+}
+
+export interface WordTiming {
+  word: string;
+  start: number;
+  end: number;
 }
 
 // "browser" = Web Speech API; "groq" = server-side Orpheus audio via /learn/tts.
 let provider: "browser" | "groq" = "browser";
 let audio: HTMLAudioElement | null = null;
 let epoch = 0; // invalidates in-flight Groq fetches on cancel/new speak
+let ttsRate = 1.0;
 
 export function configureTTS(p: "browser" | "groq"): void {
   provider = p;
+}
+
+export function setRate(r: number): void {
+  ttsRate = r;
+  if (audio) audio.playbackRate = r;
 }
 
 export function ttsSupported(): boolean {
@@ -53,26 +67,42 @@ function speakGroq(text: string, opts: SpeakOptions): void {
   fetch(`${api.base}/learn/tts`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ text: text.slice(0, 1500) }),
+    body: JSON.stringify({ text: text.slice(0, 1500), voice: opts.voice ?? null }),
   })
     .then(async (r) => {
       if (!r.ok) throw new Error("tts");
-      const url = URL.createObjectURL(await r.blob());
-      if (mine !== epoch) return URL.revokeObjectURL(url); // cancelled while fetching
-      const a = new Audio(url);
-      audio = a;
-      a.ontimeupdate = () => {
-        if (a.duration && opts.onBoundary) opts.onBoundary(Math.floor((a.currentTime / a.duration) * text.length));
+      const { audio_b64, timings } = await r.json() as {
+        audio_b64: string;
+        timings: Array<{ word: string; start: number; end: number }>;
       };
+      const bytes = Uint8Array.from(atob(audio_b64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      if (mine !== epoch) return URL.revokeObjectURL(url);
+      const a = new Audio(url);
+      a.playbackRate = ttsRate;
+      audio = a;
+      if (timings.length && opts.onBoundary) {
+        a.ontimeupdate = () => {
+          const t = a.currentTime;
+          let wi = 0;
+          for (let i = 0; i < timings.length; i++) {
+            if (timings[i].start <= t) wi = i;
+            else break;
+          }
+          let charOff = 0;
+          for (let i = 0; i <= wi; i++) charOff += timings[i].word.length + 1;
+          opts.onBoundary!(charOff);
+        };
+      }
       a.onended = () => {
         URL.revokeObjectURL(url);
         if (audio === a) audio = null;
         opts.onEnd?.();
       };
-      void a.play();
+      a.play().catch(() => {}); // AbortError on rapid slide advance is expected
     })
     .catch(() => {
-      if (mine === epoch) speakBrowser(text, opts); // graceful fallback to browser voice
+      if (mine === epoch) speakBrowser(text, opts);
     });
 }
 
@@ -88,7 +118,7 @@ function speakBrowser(text: string, opts: SpeakOptions = {}): void {
   cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = opts.lang ?? "en-US";
-  u.rate = opts.rate ?? 1.0;
+  u.rate = opts.rate ?? ttsRate;
   const voice = pickVoice(u.lang);
   if (voice) u.voice = voice;
 
@@ -146,15 +176,30 @@ export function warmVoices(): void {
   }
 }
 
-/** List installed voices (sorted by language). Empty if unsupported/not loaded. */
-export function listVoices(): SpeechSynthesisVoice[] {
-  if (!ttsSupported()) return [];
-  return [...window.speechSynthesis.getVoices()].sort((a, b) =>
-    a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)
-  );
+// Pre-rendered persona samples live in /public/voices/<persona>.wav so the
+// teacher can audition every voice without round-tripping to the TTS API.
+let preview: HTMLAudioElement | null = null;
+
+/** Stop any in-flight persona preview. */
+export function stopPreview(): void {
+  if (preview) {
+    preview.pause();
+    preview = null;
+  }
 }
 
-/** Speak a short sample so the teacher can preview voice + rate. */
-export function previewVoice(lang: string, rate: number): void {
-  speak("Hello — this is how your AI lecturer will sound.", { lang, rate });
+/** Play the pre-downloaded sample for an Orpheus persona. */
+export function previewVoice(persona: string, onEnd?: () => void): void {
+  stopPreview();
+  const a = new Audio(`/voices/${persona}.wav`);
+  preview = a;
+  a.onended = () => {
+    if (preview === a) preview = null;
+    onEnd?.();
+  };
+  void a.play().catch(() => {
+    // sample missing/unplayable: fall back to a spoken line so preview still works
+    if (preview === a) preview = null;
+    speakBrowser("Hello — this is how your AI lecturer will sound.", { onEnd });
+  });
 }

@@ -13,9 +13,7 @@ export interface User {
 
 export interface AvatarConfig {
   avatar_name: string;
-  voice_language: string;
-  voice_accent: string;
-  speech_rate: number;
+  voice_persona: string;
 }
 
 export interface Course {
@@ -53,6 +51,7 @@ export interface Slide {
   bullets: string[];
   script: string;
   takeaways: string[];
+  html: string;
 }
 
 export interface Material {

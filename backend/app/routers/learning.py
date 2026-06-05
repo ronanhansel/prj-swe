@@ -1,7 +1,9 @@
 """Student learning: chapter content access + progress sync (FR-52..FR-60, FR-79, FR-80)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+import base64
+
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -28,21 +30,23 @@ from app.schemas import (
     ProgressSyncIn,
     SlideOut,
     TTSIn,
+    TTSOut,
 )
 
 router = APIRouter(prefix="/learn", tags=["learning"])
 
 
 @router.post("/tts")
-def tts(body: TTSIn, student: User = Depends(require_student)) -> Response:
-    """Synthesize narration audio server-side (Groq Orpheus 'troy')."""
+def tts(body: TTSIn, student: User = Depends(require_student)) -> TTSOut:
+    """Synthesize narration audio server-side (Groq Orpheus persona)."""
     if settings.tts_provider != "groq":
         raise HTTPException(400, detail={"code": "tts_disabled", "message": "Server TTS is not enabled."})
+    voice = body.voice if body.voice in settings.tts_voices else None
     try:
-        audio = llm_client.groq_tts(body.text)
+        wav, timings = llm_client.groq_tts_with_timings(body.text, voice=voice)
     except llm_client.LLMUnavailable:
         raise HTTPException(503, detail={"code": "tts_unavailable", "message": "Text-to-speech is temporarily unavailable."})
-    return Response(content=audio, media_type="audio/wav")
+    return TTSOut(audio_b64=base64.b64encode(wav).decode(), timings=timings)
 
 
 def _enrolled_course(db: Session, course_id: int, student: User) -> Course:
@@ -87,9 +91,7 @@ def course_overview(
         "name": course.name,
         "avatar": AvatarConfig(
             avatar_name=course.avatar_name,
-            voice_language=course.voice_language,
-            voice_accent=course.voice_accent,
-            speech_rate=course.speech_rate,
+            voice_persona=course.voice_persona,
         ).model_dump(),
         "chapters": chapters_out,
     }
@@ -132,9 +134,7 @@ def chapter_content(
         "course_name": course.name,
         "avatar": AvatarConfig(
             avatar_name=course.avatar_name,
-            voice_language=course.voice_language,
-            voice_accent=course.voice_accent,
-            speech_rate=course.speech_rate,
+            voice_persona=course.voice_persona,
         ).model_dump(),
         "slides": [SlideOut.model_validate(s).model_dump() for s in slides],
         "materials": [MaterialOut.model_validate(m).model_dump() for m in chapter.materials],

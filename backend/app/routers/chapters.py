@@ -21,7 +21,9 @@ from app.schemas import (
     JobOut,
     SlideCreateIn,
     SlideOut,
+    SlideHtmlIn,
     SlideScriptIn,
+    SlideTitleIn,
 )
 
 router = APIRouter(prefix="/chapters", tags=["chapters"])
@@ -90,6 +92,42 @@ def save_script(
     # editing an approved script sends it back to pending (FR-42)
     if chapter.script_status == SCRIPT_APPROVED:
         chapter.script_status = SCRIPT_PENDING
+    db.commit()
+    db.refresh(slide)
+    return SlideOut.model_validate(slide)
+
+
+@router.put("/{chapter_id}/slides/{slide_id}/html", response_model=SlideOut)
+def save_html(
+    chapter_id: int,
+    slide_id: int,
+    body: SlideHtmlIn,
+    teacher: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+) -> SlideOut:
+    chapter = _own_chapter(db, chapter_id, teacher)
+    slide = db.get(Slide, slide_id)
+    if not slide or slide.chapter_id != chapter.id:
+        raise HTTPException(404, detail={"code": "not_found", "message": "Slide not found."})
+    slide.html = body.html
+    db.commit()
+    db.refresh(slide)
+    return SlideOut.model_validate(slide)
+
+
+@router.put("/{chapter_id}/slides/{slide_id}/title", response_model=SlideOut)
+def save_title(
+    chapter_id: int,
+    slide_id: int,
+    body: SlideTitleIn,
+    teacher: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+) -> SlideOut:
+    chapter = _own_chapter(db, chapter_id, teacher)
+    slide = db.get(Slide, slide_id)
+    if not slide or slide.chapter_id != chapter.id:
+        raise HTTPException(404, detail={"code": "not_found", "message": "Slide not found."})
+    slide.title = body.title
     db.commit()
     db.refresh(slide)
     return SlideOut.model_validate(slide)

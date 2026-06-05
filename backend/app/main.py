@@ -14,9 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from sqlalchemy import text
+
 from app.ai import llm_client
 from app.config import settings
-from app.db import init_db
+from app.db import engine, init_db
 from app.routers import (
     analytics,
     auth,
@@ -35,6 +37,12 @@ from app.routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with engine.connect() as conn:
+        try:
+            conn.execute(text("ALTER TABLE slides ADD COLUMN html TEXT DEFAULT ''"))
+            conn.commit()
+        except Exception:
+            pass  # column already exists
     yield
 
 
@@ -93,6 +101,7 @@ def config() -> dict:
         "ai_provider": settings.ai_provider,
         "tts_provider": settings.tts_provider,
         "tts_voice": settings.groq_tts_voice,
+        "tts_voices": settings.tts_voices,
     }
 
 
@@ -112,3 +121,9 @@ _routers = [
 ]
 for r in _routers:
     app.include_router(r, prefix=settings.api_prefix)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=settings.port, reload=True)

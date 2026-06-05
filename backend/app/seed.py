@@ -157,8 +157,7 @@ def run() -> None:
             name="Introduction to Software Engineering",
             join_code="SE204X",
             status=COURSE_PUBLISHED,
-            avatar_name="Lumen", voice_language="en-US",
-            voice_accent="Neutral", speech_rate=1.0,
+            avatar_name="Lumen", voice_persona="troy",
         )
         db.add(course)
         db.flush()

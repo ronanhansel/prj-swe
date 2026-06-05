@@ -5,8 +5,13 @@ import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { Lumen } from "@/components/Lumen";
-import { listVoices, previewVoice, warmVoices, ttsSupported } from "@/lib/tts";
+import { previewVoice, stopPreview } from "@/lib/tts";
 import type { AvatarConfig, CourseDetail } from "@/lib/types";
+
+// Fallback roster if /config can't be reached — mirrors settings.tts_voices.
+const FALLBACK_PERSONAS = ["autumn", "diana", "hannah", "austin", "daniel", "troy"];
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function AvatarConfigCard({
   courseId,
@@ -19,31 +24,37 @@ export function AvatarConfigCard({
 }) {
   const toast = useToast();
   const [name, setName] = useState(avatar.avatar_name);
-  const [lang, setLang] = useState(avatar.voice_language);
-  const [rate, setRate] = useState(avatar.speech_rate);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [persona, setPersona] = useState(avatar.voice_persona);
+  const [personas, setPersonas] = useState<string[]>(FALLBACK_PERSONAS);
+  const [playing, setPlaying] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    warmVoices();
-    const update = () => setVoices(listVoices());
-    update();
-    if (ttsSupported()) {
-      window.speechSynthesis.onvoiceschanged = update;
-    }
+    api
+      .get<{ tts_voices?: string[] }>("/config")
+      .then((c) => {
+        if (c.tts_voices?.length) setPersonas(c.tts_voices);
+      })
+      .catch(() => {});
+    return () => stopPreview();
   }, []);
 
-  // unique BCP-47 languages from installed voices
-  const langs = Array.from(new Set(voices.map((v) => v.lang))).sort();
+  function preview(p: string) {
+    if (playing === p) {
+      stopPreview();
+      setPlaying(null);
+      return;
+    }
+    setPlaying(p);
+    previewVoice(p, () => setPlaying((cur) => (cur === p ? null : cur)));
+  }
 
   async function save() {
     setBusy(true);
     try {
       const updated = await api.put<CourseDetail>(`/courses/${courseId}/avatar`, {
         avatar_name: name.trim() || "Lumen",
-        voice_language: lang,
-        voice_accent: lang.split("-")[1] ?? "",
-        speech_rate: rate,
+        voice_persona: persona,
       });
       onSaved(updated);
       toast("Avatar saved", "good");
@@ -68,7 +79,7 @@ export function AvatarConfigCard({
         <div className="col" style={{ gap: 3 }}>
           <span style={{ fontWeight: 600, fontSize: 15 }}>{name || "Lumen"}</span>
           <span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>
-            {lang} · {rate.toFixed(2)}×
+            {cap(persona)}
           </span>
         </div>
       </div>
@@ -79,43 +90,32 @@ export function AvatarConfigCard({
       </div>
 
       <div className="field" style={{ marginBottom: 0 }}>
-        <label>Voice language</label>
-        {langs.length > 0 ? (
-          <select className="select" value={lang} onChange={(e) => setLang(e.target.value)}>
-            {!langs.includes(lang) && <option value={lang}>{lang}</option>}
-            {langs.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
+        <label>Voice persona</label>
+        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <select
+            className="input"
+            value={persona}
+            onChange={(e) => setPersona(e.target.value)}
+            style={{ flex: 1 }}
+          >
+            {personas.map((p) => (
+              <option key={p} value={p}>{cap(p)}</option>
             ))}
           </select>
-        ) : (
-          <input className="input" value={lang} onChange={(e) => setLang(e.target.value)} placeholder="en-US" />
-        )}
-        {!ttsSupported() && (
-          <span className="hint">Browser voices unavailable here; narration falls back to timed captions.</span>
-        )}
-      </div>
-
-      <div className="field" style={{ marginBottom: 0 }}>
-        <label>
-          Speech rate · <span className="mono">{rate.toFixed(2)}×</span>
-        </label>
-        <input
-          type="range"
-          min={0.5}
-          max={1.6}
-          step={0.05}
-          value={rate}
-          onChange={(e) => setRate(Number(e.target.value))}
-          style={{ accentColor: "var(--accent)" }}
-        />
+          <button
+            type="button"
+            className="btn btn-icon btn-ghost btn-sm"
+            aria-label={`Preview ${cap(persona)}`}
+            title={`Preview ${cap(persona)}`}
+            onClick={() => preview(persona)}
+            style={{ flex: "none" }}
+          >
+            <Icon name={playing === persona ? "pause" : "play"} size={14} />
+          </button>
+        </div>
       </div>
 
       <div className="row" style={{ gap: 10 }}>
-        <button className="btn btn-ghost btn-sm" onClick={() => previewVoice(lang, rate)} disabled={!ttsSupported()}>
-          <Icon name="play" size={14} /> Preview
-        </button>
         <button className="btn btn-primary btn-sm" onClick={save} disabled={busy}>
           {busy ? "Saving…" : "Save avatar"}
         </button>

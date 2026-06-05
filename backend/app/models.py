@@ -95,9 +95,8 @@ class Course(Base):
 
     # avatar / voice configuration (applies to all chapters by default)
     avatar_name: Mapped[str] = mapped_column(String(60), default="Lumen")
-    voice_language: Mapped[str] = mapped_column(String(20), default="en-US")
-    voice_accent: Mapped[str] = mapped_column(String(40), default="Neutral")
-    speech_rate: Mapped[float] = mapped_column(Float, default=1.0)
+    # Orpheus persona id (canopylabs/orpheus-v1-english), e.g. "troy".
+    voice_persona: Mapped[str] = mapped_column(String(40), default="troy")
 
     owner: Mapped["User"] = relationship(back_populates="courses")
     chapters: Mapped[list["Chapter"]] = relationship(
@@ -146,6 +145,7 @@ class Slide(Base):
     kicker: Mapped[str] = mapped_column(String(160), default="")
     title: Mapped[str] = mapped_column(String(200), default="")
     bullets: Mapped[list] = mapped_column(JSON, default=list)
+    html: Mapped[str] = mapped_column(Text, default="")
     script: Mapped[str] = mapped_column(Text, default="")
     takeaways: Mapped[list] = mapped_column(JSON, default=list)
 
