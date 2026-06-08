@@ -63,6 +63,25 @@ class Settings(BaseSettings):
 
     # --- storage ---
     upload_dir: str = "./uploads"
+    # storage_backend: local (filesystem under upload_dir) | s3 (object store).
+    # Local is the demo default; s3 lets the API and a separate worker process
+    # share files. extract_text/TTS cache both route through the active backend.
+    storage_backend: str = "local"
+    s3_bucket: str = ""
+    s3_endpoint_url: str = ""  # set for MinIO/R2; blank = real AWS
+    s3_region: str = "us-east-1"
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+
+    # --- job broker ---
+    # broker_url: ""  -> in-process daemon thread (demo default, no infra)
+    #             redis://host:port/db -> Redis list broker + separate worker
+    # Either way the durable `jobs` table is the source of truth, so a dropped
+    # message is recovered by startup reconciliation (at-least-once).
+    broker_url: str = ""
+    # how often the worker re-scans the jobs table for stranded QUEUED rows
+    worker_poll_seconds: float = 5.0
+    job_max_attempts: int = 3
 
     # --- limits ---
     max_upload_mb: int = 25

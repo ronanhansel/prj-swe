@@ -1,11 +1,12 @@
 """Teacher slide + script authoring and AI generation (FR-27..FR-44)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import jobs
+from app.broker import get_broker
 from app.db import get_db
 from app.deps import require_teacher
 from app.models import (
@@ -151,13 +152,12 @@ def delete_slide(
 @router.post("/{chapter_id}/generate", response_model=JobOut, status_code=202)
 def generate_lecture(
     chapter_id: int,
-    background: BackgroundTasks,
     teacher: User = Depends(require_teacher),
     db: Session = Depends(get_db),
 ) -> JobOut:
     chapter = _own_chapter(db, chapter_id, teacher)
     job = jobs.create_job(db, chapter.id)
-    background.add_task(jobs.run_generation, job.id)
+    get_broker().enqueue(job.id)
     return JobOut.model_validate(job)
 
 

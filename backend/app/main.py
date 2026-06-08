@@ -43,6 +43,13 @@ async def lifespan(app: FastAPI):
             conn.commit()
         except Exception:
             pass  # column already exists
+    # Startup reconciliation: re-enqueue any job stranded QUEUED/PROCESSING by a
+    # prior crash so nothing is lost across restarts (at-least-once, NFR-AVL-02).
+    # Under the in-process broker this re-dispatches on background threads; under
+    # Redis it re-pushes for the separate worker(s) to pick up.
+    from app import jobs
+
+    jobs.recover_pending()
     yield
 
 

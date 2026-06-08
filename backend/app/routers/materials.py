@@ -1,18 +1,26 @@
-"""Material upload, replace, delete + text extraction/chunking (FR-23..FR-26, FR-43, FR-44)."""
+"""Material upload, replace, delete + async text extraction/chunking (FR-23..FR-26, FR-43, FR-44).
+
+Upload persists the file and enqueues an ``ingestion`` job, returning 201
+immediately — extraction/chunking runs off the request path (in-process thread
+for the demo, a separate worker in production) so a large PDF never stalls the
+event loop or blocks concurrent requests. The Material's ``embed_status`` tracks
+progress (pending → processing → embedded); the teacher UI can poll the job.
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app import storage
+from app import jobs, storage
+from app.broker import get_broker
 from app.config import settings
 from app.db import get_db
 from app.deps import require_teacher
 from app.models import (
-    CHUNK_EMBEDDED,
+    CHUNK_PENDING,
+    JOB_INGESTION,
     Chapter,
     Course,
-    DocumentChunk,
     Material,
     User,
 )
@@ -29,28 +37,6 @@ def _own_chapter(db: Session, chapter_id: int, teacher: User) -> Chapter:
     if not course or course.owner_id != teacher.id:
         raise HTTPException(404, detail={"code": "not_found", "message": "Chapter not found."})
     return chapter
-
-
-def _ingest(db: Session, chapter: Chapter, material: Material, raw: bytes) -> None:
-    """Extract text, chunk, and store DocumentChunks for RAG grounding."""
-    text = storage.extract_text(material.file_path, material.file_type)
-    chunks = storage.chunk_text(text)
-    if not chunks:
-        material.embed_status = CHUNK_EMBEDDED  # nothing to embed, not an error
-        db.commit()
-        return
-    for i, content in enumerate(chunks):
-        db.add(
-            DocumentChunk(
-                chapter_id=chapter.id,
-                material_id=material.id,
-                chunk_index=i,
-                content=content,
-                source_label=f"{material.file_name} · part {i + 1}",
-                status=CHUNK_EMBEDDED,
-            )
-        )
-    db.commit()
 
 
 @router.get("/{chapter_id}/materials", response_model=list[MaterialOut])
@@ -83,19 +69,23 @@ async def upload_material(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail={"code": "too_large", "message": f"File is too large. Maximum allowed size is {settings.max_upload_mb} MB."},
         )
-    path = storage.save_upload(chapter.id, file.filename or "upload", raw)
+    key = storage.save_upload(chapter.id, file.filename or "upload", raw)
     material = Material(
         chapter_id=chapter.id,
         file_name=file.filename or "upload",
         file_type=ftype,
-        file_path=path,
+        file_path=key,
         size_bytes=len(raw),
-        embed_status=CHUNK_EMBEDDED,
+        embed_status=CHUNK_PENDING,
     )
     db.add(material)
     db.commit()
     db.refresh(material)
-    _ingest(db, chapter, material, raw)
+
+    # Extraction/chunking runs off the request path. Return immediately; the
+    # ingestion job flips embed_status to "embedded" when the chunks are indexed.
+    job = jobs.create_job(db, chapter.id, job_type=JOB_INGESTION)
+    get_broker().enqueue(job.id)
     db.refresh(material)
     return MaterialOut.model_validate(material)
 

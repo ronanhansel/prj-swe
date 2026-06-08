@@ -42,6 +42,35 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture()
+def sync_broker(db_session, monkeypatch):
+    """Run jobs inline on the test DB.
+
+    Two bits of wiring are needed because jobs run outside the request:
+    1. ``jobs.dispatch`` opens its own ``SessionLocal`` (module-bound to the real
+       file DB), so we rebind it to a sessionmaker on the test's StaticPool engine
+       — the same single connection the TestClient uses, so committed rows are
+       visible to the job and vice-versa.
+    2. The routers call ``get_broker()``; we swap in a ``SynchronousBroker`` so
+       ``enqueue`` dispatches inline (no threads, deterministic, observable).
+    Returns the broker so tests can also enqueue directly.
+    """
+    from sqlalchemy.orm import sessionmaker
+
+    from app import jobs
+    from app.broker import SynchronousBroker
+
+    TestSession = sessionmaker(
+        bind=db_session.get_bind(), autoflush=False, autocommit=False
+    )
+    monkeypatch.setattr(jobs, "SessionLocal", TestSession)
+    broker = SynchronousBroker()
+    monkeypatch.setattr("app.routers.materials.get_broker", lambda: broker)
+    monkeypatch.setattr("app.routers.chapters.get_broker", lambda: broker)
+    monkeypatch.setattr("app.broker.get_broker", lambda: broker)
+    return broker
+
+
 def register(client, role="teacher", email=None, password="Passw0rd"):
     email = email or f"{role}@test.edu"
     resp = client.post(

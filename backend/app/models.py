@@ -43,6 +43,15 @@ JOB_PROCESSING = "processing"
 JOB_DONE = "done"
 JOB_FAILED = "failed"
 
+# Job.type discriminators — dispatched by jobs.dispatch().
+JOB_SCRIPT_GENERATION = "script_generation"
+JOB_INGESTION = "ingestion"
+
+# Material.embed_status lifecycle. CHUNK_EMBEDDED is the terminal success state
+# (kept as the column default so the SQLite demo path, which still ingests
+# inline-then-flips, is unaffected). PENDING/PROCESSING track async ingestion.
+CHUNK_PENDING = "pending"
+CHUNK_PROCESSING = "processing"
 CHUNK_EMBEDDED = "embedded"
 CHUNK_FAILED = "failed"
 
