@@ -21,6 +21,7 @@ from app.models import (
     Course,
     DocumentChunk,
     Enrollment,
+    Notification,
     Quiz,
     QuizAttempt,
     QuizQuestion,
@@ -218,6 +219,20 @@ def run() -> None:
             session_id="seed", student_id=student.id, chapter_id=ch1.id, slide_index=2,
             question="What was the software crisis?",
             response="The software crisis was named at the 1968 NATO conference.",
+        ))
+
+        # a couple of seeded notifications so the bell has content on first run
+        db.add(Notification(
+            user_id=teacher.id,
+            message="Lecture for “What is Software Engineering?” is ready.",
+            link_route=f"/teacher/course/{course.id}/chapter/{ch1.id}",
+            read=False,
+        ))
+        db.add(Notification(
+            user_id=teacher.id,
+            message="An Nguyen scored 80% on the Chapter 1 quiz.",
+            link_route=f"/teacher/analytics?course={course.id}",
+            read=True,
         ))
         db.commit()
         print("Seed complete.")

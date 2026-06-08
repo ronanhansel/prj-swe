@@ -31,6 +31,16 @@ from app.models import (
 _MAX_ATTEMPTS = 3
 
 
+def chapter_route(course_id: int, chapter_id: int) -> str:
+    """Frontend deep-link for a chapter authoring page.
+
+    Single source of truth for the notification link so it stays in lockstep
+    with the Next.js route `app/teacher/course/[id]/chapter/[cid]` (singular
+    segments — an earlier bug pluralised these and 404'd).
+    """
+    return f"/teacher/course/{course_id}/chapter/{chapter_id}"
+
+
 def create_job(db: Session, chapter_id: int) -> Job:
     job = Job(chapter_id=chapter_id, type="script_generation")
     db.add(job)
@@ -101,7 +111,7 @@ def run_generation(job_id: int) -> None:
             Notification(
                 user_id=course.owner_id,
                 message=f"Lecture for “{chapter.title}” is ready.",
-                link_route=f"/teacher/courses/{course.id}/chapters/{chapter.id}",
+                link_route=chapter_route(course.id, chapter.id),
             )
         )
         db.commit()
