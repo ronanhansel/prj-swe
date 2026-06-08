@@ -266,6 +266,126 @@ a {
   color: var(--accent);
 }
 
+/* ---------- notifications ---------- */
+.notif {
+  position: relative;
+}
+.notif-trigger {
+  position: relative;
+}
+.notif-icon {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.notif-dot {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.notif-pop {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: calc(100% + 6px);
+  z-index: 60;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--sh-3);
+  padding: 6px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 6px;
+}
+.notif-clear {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.notif-clear:hover {
+  text-decoration: underline;
+}
+.notif-empty {
+  padding: 14px 10px 18px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.notif-item {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 10px 10px 18px;
+  border: none;
+  background: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: 0.14s;
+}
+.notif-item:hover {
+  background: var(--paper);
+}
+.notif-item.unread {
+  background: var(--accent-wash);
+}
+.notif-item.unread:hover {
+  background: var(--accent-wash);
+}
+.notif-pip {
+  position: absolute;
+  left: 7px;
+  top: 14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.notif-msg {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.notif-time {
+  flex: none;
+  font-size: 10px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
 .main {
   flex: 1;
   overflow-y: auto;
@@ -1254,6 +1374,7 @@ a {
   height: 100%;
   background: var(--stage);
   color: #f3ece1;
+  position: relative;
 }
 .stage-col {
   flex: 1;
@@ -1447,6 +1568,52 @@ a {
 .ctrl-ask {
   border-color: var(--accent-3);
   color: var(--accent-3);
+}
+
+/* ---------- end-of-lecture quiz prompt ---------- */
+.quiz-prompt-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 16, 11, 0.72);
+  backdrop-filter: blur(4px);
+  animation: quiz-prompt-fade 0.22s ease;
+}
+@keyframes quiz-prompt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.quiz-prompt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  max-width: 460px;
+  padding: 32px 34px 30px;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-3);
+  animation: quiz-prompt-rise 0.26s ease;
+}
+@keyframes quiz-prompt-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.quiz-prompt-card h2 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.01em;
+}
+.quiz-prompt-card p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.6;
+  max-width: 40ch;
 }
 
 /* ---------- Ask Lumen panel ---------- */

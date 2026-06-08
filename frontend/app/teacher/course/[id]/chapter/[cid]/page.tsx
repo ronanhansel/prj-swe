@@ -31,6 +31,7 @@ export default function ChapterAuthorPage() {
   const [titleDraft, setTitleDraft] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
   const [savingScript, setSavingScript] = useState(false);
+  const [scriptSaved, setScriptSaved] = useState(false); // briefly true after a quiet autosave
   const [editHtml, setEditHtml] = useState(false);
   const [savingHtml, setSavingHtml] = useState(false);
   const [delSlide, setDelSlide] = useState<Slide | null>(null);
@@ -70,14 +71,19 @@ export default function ChapterAuthorPage() {
     loadChapter();
   }, [loadCourse, loadChapter]);
 
-  // keep drafts in sync with the selected slide; reset HTML edit mode on slide change
+  // load drafts when the *selected slide* changes (keyed on id, not the slides
+  // array) so an autosave that replaces the array can't clobber in-flight typing
+  const activeSlideId = slides?.[active]?.id;
   useEffect(() => {
-    if (slides && slides[active]) {
-      setScriptDraft(slides[active].script);
-      setTitleDraft(slides[active].title);
+    const s = slides?.[active];
+    if (s) {
+      setScriptDraft(s.script);
+      setTitleDraft(s.title);
     }
+    setScriptSaved(false);
     setEditHtml(false);
-  }, [slides, active]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSlideId]);
 
   // seed contenteditable with the slide's current HTML when edit mode opens
   useEffect(() => {
@@ -127,23 +133,45 @@ export default function ChapterAuthorPage() {
     }
   }
 
-  async function saveScript() {
+  // persist the current script draft. quiet=true is the debounced autosave
+  // (no toast, shows an inline "Saved" tick); quiet=false is the manual button.
+  const persistScript = useCallback(
+    async (text: string, slideId: number, quiet: boolean) => {
+      setSavingScript(true);
+      setScriptSaved(false);
+      try {
+        const updated = await api.put<Slide>(
+          `/chapters/${cid}/slides/${slideId}/script`,
+          { script: text }
+        );
+        setSlides((s) => (s ? s.map((x) => (x.id === updated.id ? updated : x)) : s));
+        // saving an approved script flips the chapter back to pending — refresh the badge
+        await loadCourse();
+        if (quiet) setScriptSaved(true);
+        else toast("Script saved", "good");
+      } catch {
+        if (!quiet) toast("Could not save script.", "bad");
+      } finally {
+        setSavingScript(false);
+      }
+    },
+    [cid, loadCourse, toast]
+  );
+
+  function saveScript() {
     if (!slides?.[active]) return;
-    setSavingScript(true);
-    try {
-      const updated = await api.put<Slide>(
-        `/chapters/${cid}/slides/${slides[active].id}/script`,
-        { script: scriptDraft }
-      );
-      setSlides((s) => s!.map((x) => (x.id === updated.id ? updated : x)));
-      await loadCourse();
-      toast("Script saved", "good");
-    } catch {
-      toast("Could not save script.", "bad");
-    } finally {
-      setSavingScript(false);
-    }
+    persistScript(scriptDraft, slides[active].id, false);
   }
+
+  // debounced autosave: 800ms after the last keystroke, persist quietly
+  useEffect(() => {
+    const slide = slides?.[active];
+    if (!slide || scriptDraft === slide.script) return;
+    const t = setTimeout(() => {
+      persistScript(scriptDraft, slide.id, true);
+    }, 800);
+    return () => clearTimeout(t);
+  }, [scriptDraft, slides, active, persistScript]);
 
   async function saveTitle() {
     if (!slides?.[active]) return;
@@ -517,7 +545,7 @@ export default function ChapterAuthorPage() {
                   className="textarea serif"
                   style={{ minHeight: 200, fontSize: 15.5, lineHeight: 1.7 }}
                   value={scriptDraft}
-                  onChange={(e) => setScriptDraft(e.target.value)}
+                  onChange={(e) => { setScriptDraft(e.target.value); if (scriptSaved) setScriptSaved(false); }}
                   placeholder="Write the conversational script Lumen will speak for this slide, or generate it with AI."
                 />
                 <span className="hint">
@@ -536,7 +564,7 @@ export default function ChapterAuthorPage() {
                 </div>
               )}
 
-              <div className="row" style={{ gap: 10 }}>
+              <div className="row" style={{ gap: 10, alignItems: "center" }}>
                 <button
                   className="btn btn-primary btn-sm"
                   onClick={saveScript}
@@ -544,7 +572,15 @@ export default function ChapterAuthorPage() {
                 >
                   {savingScript ? "Saving…" : "Save script"}
                 </button>
-                {scriptDraft !== slide.script && <span className="dim" style={{ fontSize: 12 }}>Unsaved changes</span>}
+                {savingScript ? (
+                  <span className="dim" style={{ fontSize: 12 }}>Saving…</span>
+                ) : scriptDraft !== slide.script ? (
+                  <span className="dim" style={{ fontSize: 12 }}>Unsaved changes · autosaves</span>
+                ) : scriptSaved ? (
+                  <span className="row" style={{ gap: 5, fontSize: 12, color: "var(--good)" }}>
+                    <Icon name="check" size={13} /> Saved
+                  </span>
+                ) : null}
               </div>
             </>
           )}
