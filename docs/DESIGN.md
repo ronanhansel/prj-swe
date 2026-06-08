@@ -40,19 +40,26 @@ token and component; this file is the written companion.
 `Badge` (tone pips) · `Bar` / `Ring` (progress) · `Stat` · `Skeleton` / `Spinner`
 / `Empty` · `Modal` + `ConfirmModal` · `Toast` · `AppShell` (sidebar) · `Guard`
 (auth+role) · `Lumen` · `Icon` (single-path SVG set) · `AskPanel` (streamed Q&A)
-· `QuizBuilder`.
+· `QuizBuilder` · `NotificationBell` (sidebar bell — polls `/notifications`,
+unread pip, mark-read, deep-links to the alert's route).
 
 ## Screens
 - **Auth** — split editorial sign-in/register (role pick), profile.
+- **Chrome (both roles)** — sidebar with a **notification bell**: unread pip,
+  dropdown of recent alerts (e.g. "Lecture is ready"), click marks read and
+  deep-links to the relevant screen. Polls `/notifications` every 30s.
 - **Teacher** — course list + create; course detail (join code, chapters, KPIs,
   avatar/voice config, publish-with-validation); chapter author (3-col: slide
   list / slide+script editor / materials; AI generate with job polling; approve;
-  **Add/Edit quiz**); **analytics** (KPIs, student table with engagement badges,
-  per-chapter slide heatmaps, CSV export).
+  **Add/Edit quiz**; **debounced script autosave** with a "Saved" indicator);
+  **analytics** (KPIs, student table with engagement badges, per-chapter slide
+  heatmaps, CSV export).
 - **Student** — dashboard (completion ring, streak, quiz history, **Lumen study
   suggestions**); My Courses (+ join by code); **learning stage** (dark; Lumen +
   TTS narration synced to a typewriter caption, auto-advance, prev/next,
-  continuous progress sync, pause-to-ask); quiz delivery + score ring + retake.
+  continuous progress sync, pause-to-ask); **end-of-lecture quiz prompt** (when
+  the final slide finishes narrating and a quiz exists); quiz delivery + score
+  ring + retake.
 
 ## SRS deviations (demo-grade, each behind an adapter → Phase-2 swap is localized; NFR-MNT-03)
 | SRS | Demo build | Phase-2 swap |
@@ -68,3 +75,7 @@ The proxy adapter detail worth knowing: the local proxy returns **Anthropic SSE*
 when streaming and **OpenAI `chat.completion` JSON** when `stream:false`, so
 `llm_client._extract_text` parses both shapes; `complete()` sends `stream:false`,
 `stream()` consumes the Anthropic delta events.
+
+For the full SDD-vs-implementation map — what's covered, what's a deliberate
+demo-grade deviation, and what Phase 2 would add — see
+[`docs/SDD-COVERAGE.md`](SDD-COVERAGE.md).

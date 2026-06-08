@@ -5,6 +5,7 @@ import { type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { Lumen } from "@/components/Lumen";
 import { useAuth } from "@/components/Auth";
+import { NotificationBell } from "@/components/NotificationBell";
 
 interface NavItem {
   label: string;
@@ -55,6 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         ))}
 
         <div className="sb-section">Account</div>
+        <NotificationBell />
         <button
           className={`sb-link ${pathname === "/profile" ? "active" : ""}`}
           onClick={() => router.push("/profile")}

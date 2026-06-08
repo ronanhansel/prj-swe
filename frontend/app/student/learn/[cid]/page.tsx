@@ -21,12 +21,19 @@ export default function LearnPage() {
   const [playing, setPlaying] = useState(false);
   const [caption, setCaption] = useState(0);
   const [ask, setAsk] = useState(false);
-  const [speed, setSpeed] = useState(1.0);
+  const [quizPrompt, setQuizPrompt] = useState(false);
   const SPEEDS = [1.0, 1.25, 1.5, 1.75, 2.0];
+  const [speed, setSpeed] = useState(() => {
+    const saved = typeof window !== "undefined" ? parseFloat(localStorage.getItem("tts_speed") ?? "") : NaN;
+    const initial = SPEEDS.includes(saved) ? saved : 1.0;
+    setRate(initial);
+    return initial;
+  });
   const cycleSpeed = useCallback(() => {
     setSpeed((prev) => {
       const next = SPEEDS[(SPEEDS.indexOf(prev) + 1) % SPEEDS.length];
       setRate(next);
+      localStorage.setItem("tts_speed", String(next));
       return next;
     });
   }, []);
@@ -134,6 +141,8 @@ export default function LearnPage() {
           } else {
             setPlaying(false);
             setCaption(d.slides[i].script.length);
+            // lecture finished narrating — nudge toward the quiz milestone if one exists
+            if (d.has_quiz) setQuizPrompt(true);
           }
         },
       });
@@ -297,6 +306,25 @@ export default function LearnPage() {
       </div>
 
       {ask && <AskPanel chapterId={data.id} slideIndex={idx} onClose={() => setAsk(false)} />}
+
+      {quizPrompt && data.has_quiz && (
+        <div className="quiz-prompt-scrim" role="dialog" aria-label="Quiz ready">
+          <div className="quiz-prompt-card">
+            <Lumen size={64} state="idle" />
+            <div className="kicker" style={{ color: "var(--accent-3)" }}>Lecture complete</div>
+            <h2 className="display">Ready to test what you learned?</h2>
+            <p>You've reached the end of this chapter. Take the quiz now to check your understanding, or revisit any slide first.</p>
+            <div className="row" style={{ gap: 10, marginTop: 6 }}>
+              <button className="btn btn-primary" onClick={() => router.push(`/student/quiz/${data.id}`)}>
+                <Icon name="award" size={16} /> Take quiz
+              </button>
+              <button className="btn btn-ghost" onClick={() => setQuizPrompt(false)}>
+                Keep reviewing
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
