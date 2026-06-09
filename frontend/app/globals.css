@@ -1692,22 +1692,37 @@ a {
   gap: 14px;
   max-width: 30ch;
 }
+.bubble-row {
+  display: block;
+  width: 100%;
+}
+.bubble-row.user {
+  text-align: right;
+}
+.bubble-row.agent {
+  text-align: left;
+}
 .bubble {
+  display: inline-block;
+  text-align: left;
   max-width: 92%;
   padding: 11px 14px;
   border-radius: 14px;
   font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  box-sizing: border-box;
 }
 .bubble.user {
-  align-self: flex-end;
   background: var(--accent);
   color: #fff;
   border-bottom-right-radius: 4px;
 }
-.bubble.lumen {
-  align-self: flex-start;
+.bubble.agent {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   background: var(--paper-2);
   color: var(--ink);
   border-bottom-left-radius: 4px;

@@ -71,18 +71,35 @@ export default function ChapterAuthorPage() {
     loadChapter();
   }, [loadCourse, loadChapter]);
 
-  // load drafts when the *selected slide* changes (keyed on id, not the slides
-  // array) so an autosave that replaces the array can't clobber in-flight typing
+  // Track unsaved local edits per field. We can't lean on the slide id to know
+  // when to reload a draft: SQLite reuses a deleted row's id, so an AI
+  // regeneration can replace a slide while keeping the same id (its script flips
+  // from empty to full). So we re-seed drafts when the server *content* changes,
+  // and use these flags to avoid clobbering in-flight typing — and, crucially,
+  // to stop a stale empty draft from autosaving over a freshly generated script.
+  const scriptDirty = useRef(false);
+  const titleDirty = useRef(false);
+
   const activeSlideId = slides?.[active]?.id;
+  const activeServerScript = slides?.[active]?.script;
+  const activeServerTitle = slides?.[active]?.title;
+
+  // (re)seed drafts from the server slide — on slide switch, or when the server
+  // copy changes underneath us — unless the user has unsaved edits to that field
   useEffect(() => {
     const s = slides?.[active];
-    if (s) {
-      setScriptDraft(s.script);
-      setTitleDraft(s.title);
-    }
+    if (!s) return;
+    if (!scriptDirty.current) setScriptDraft(s.script);
+    if (!titleDirty.current) setTitleDraft(s.title);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSlideId, activeServerScript, activeServerTitle]);
+
+  // reset transient per-slide UI state only when the *selected* slide changes
+  useEffect(() => {
+    scriptDirty.current = false;
+    titleDirty.current = false;
     setScriptSaved(false);
     setEditHtml(false);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSlideId]);
 
   // seed contenteditable with the slide's current HTML when edit mode opens
@@ -144,6 +161,7 @@ export default function ChapterAuthorPage() {
           `/chapters/${cid}/slides/${slideId}/script`,
           { script: text }
         );
+        scriptDirty.current = false; // saved — let the server copy re-seed again
         setSlides((s) => (s ? s.map((x) => (x.id === updated.id ? updated : x)) : s));
         // saving an approved script flips the chapter back to pending — refresh the badge
         await loadCourse();
@@ -163,10 +181,12 @@ export default function ChapterAuthorPage() {
     persistScript(scriptDraft, slides[active].id, false);
   }
 
-  // debounced autosave: 800ms after the last keystroke, persist quietly
+  // debounced autosave: 800ms after the last keystroke, persist quietly. Gated
+  // on scriptDirty so it only ever fires for edits the user actually typed —
+  // never for a draft that merely differs from a slide the server just replaced.
   useEffect(() => {
     const slide = slides?.[active];
-    if (!slide || scriptDraft === slide.script) return;
+    if (!slide || !scriptDirty.current || scriptDraft === slide.script) return;
     const t = setTimeout(() => {
       persistScript(scriptDraft, slide.id, true);
     }, 800);
@@ -183,6 +203,7 @@ export default function ChapterAuthorPage() {
         `/chapters/${cid}/slides/${slides[active].id}/title`,
         { title: trimmed }
       );
+      titleDirty.current = false; // saved — let the server copy re-seed again
       setSlides((s) => s!.map((x) => (x.id === updated.id ? updated : x)));
     } catch {
       toast("Could not rename slide.", "bad");
@@ -519,7 +540,7 @@ export default function ChapterAuthorPage() {
                     style={{ fontSize: 20, fontWeight: 600, padding: "4px 8px" }}
                     value={titleDraft}
                     disabled={savingTitle}
-                    onChange={(e) => setTitleDraft(e.target.value)}
+                    onChange={(e) => { titleDirty.current = true; setTitleDraft(e.target.value); }}
                     onBlur={saveTitle}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); } }}
                     placeholder="Slide title"
@@ -545,7 +566,7 @@ export default function ChapterAuthorPage() {
                   className="textarea serif"
                   style={{ minHeight: 200, fontSize: 15.5, lineHeight: 1.7 }}
                   value={scriptDraft}
-                  onChange={(e) => { setScriptDraft(e.target.value); if (scriptSaved) setScriptSaved(false); }}
+                  onChange={(e) => { scriptDirty.current = true; setScriptDraft(e.target.value); if (scriptSaved) setScriptSaved(false); }}
                   placeholder="Write the conversational script Lumen will speak for this slide, or generate it with AI."
                 />
                 <span className="hint">

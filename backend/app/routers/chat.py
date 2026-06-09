@@ -19,6 +19,7 @@ from app.models import (
     Chapter,
     Course,
     Enrollment,
+    Slide,
     User,
 )
 from app.schemas import ChatAskIn
@@ -78,8 +79,24 @@ def ask(
     chapter = _check_access_and_limit(db, student, body.chapter_id)
     chunks = retriever.retrieve(db, chapter.id, body.question, k=4)
     sources = [label for label, _ in chunks]
+
+    # the slide the student is viewing — the immediate context for "this"/"here"
+    slide = db.scalar(
+        select(Slide).where(
+            Slide.chapter_id == chapter.id,
+            Slide.order_index == body.slide_index,
+        )
+    )
+    slide_ctx = (
+        prompts.slide_context(
+            slide.title, slide.bullets, slide.script, slide.order_index
+        )
+        if slide
+        else ""
+    )
+
     system = prompts.QA_SYSTEM
-    user_msg = prompts.qa_user(body.question, chunks)
+    user_msg = prompts.qa_user(body.question, chunks, slide_ctx)
 
     # capture ids before leaving the request-scoped session
     student_id = student.id

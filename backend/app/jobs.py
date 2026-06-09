@@ -20,6 +20,7 @@ demo, Redis + a separate worker process in production) — see ``broker.py``.
 from __future__ import annotations
 
 import json
+import re
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -204,11 +205,17 @@ def _handle_script_generation(db: Session, job: Job) -> None:
         db.delete(s)
     db.flush()
     for i, sd in enumerate(deck):
+        html = str(sd.get("html", ""))
+        title = str(sd.get("title", "")).strip() or _title_from_html(html)
+        bullets = sd.get("bullets")
         db.add(
             Slide(
                 chapter_id=chapter.id,
                 order_index=i,
-                html=str(sd.get("html", "")),
+                kicker=str(sd.get("kicker", "")).strip(),
+                title=title,
+                bullets=[str(b) for b in bullets] if isinstance(bullets, list) else [],
+                html=html,
                 script=str(sd.get("script", "")),
             )
         )
@@ -341,6 +348,18 @@ def _mark_materials(db: Session, chapter_id: int, status: str) -> None:
 
 
 # ---------------- helpers ----------------
+def _title_from_html(html: str) -> str:
+    """Fallback slide title: the first heading in the markup, tags stripped.
+
+    Used only when the model omits the ``title`` field, so the editable title
+    field is never left blank when the slide clearly has a heading.
+    """
+    m = re.search(r"<h[1-6][^>]*>(.*?)</h[1-6]>", html, re.IGNORECASE | re.DOTALL)
+    if not m:
+        return ""
+    return re.sub(r"<[^>]+>", "", m.group(1)).strip()
+
+
 def _chapter_material(db: Session, chapter_id: int) -> str:
     chunks = list(
         db.scalars(

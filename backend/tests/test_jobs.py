@@ -23,6 +23,7 @@ from app.models import (
     DocumentChunk,
     Job,
     Material,
+    Slide,
 )
 from tests.conftest import auth_header
 
@@ -162,3 +163,61 @@ def test_recover_pending_reruns_stranded_job(client, db_session, sync_broker, tm
     db_session.expire_all()
     reran = db_session.get(Job, job.id)
     assert reran.status == JOB_DONE
+
+
+# ---------------- script generation: slide title is populated ----------------
+def _offline_ai(monkeypatch):
+    """Force the canned offline deck so generation runs without a live model."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ai_provider", "offline")
+    monkeypatch.setattr(settings, "tts_provider", "browser")  # skip TTS warm-up
+
+
+def test_generation_populates_slide_titles_from_structured_deck(
+    client, db_session, sync_broker, tmp_storage, monkeypatch
+):
+    """The bug: generated slides came back with a blank title because the handler
+    stored only html+script. Every generated slide must now have a title."""
+    _offline_ai(monkeypatch)
+    hdr = auth_header(client, role="teacher", email="title@test.edu")
+    chapter_id = _make_chapter(client, hdr)
+
+    resp = client.post(f"/api/v1/chapters/{chapter_id}/generate", headers=hdr)
+    assert resp.status_code == 202
+
+    slides = db_session.scalars(
+        select(Slide).where(Slide.chapter_id == chapter_id).order_by(Slide.order_index)
+    ).all()
+    assert slides, "generation produced no slides"
+    assert all(s.title.strip() for s in slides), "a generated slide has a blank title"
+    # the canned offline deck carries kicker + script too
+    assert all(s.script.strip() for s in slides)
+    assert any(s.kicker.strip() for s in slides)
+
+
+def test_title_falls_back_to_html_heading_when_field_missing(
+    client, db_session, sync_broker, tmp_storage, monkeypatch
+):
+    """If the model returns html but omits the title field, the title is derived
+    from the slide's heading rather than left blank."""
+    import json as _json
+
+    from app.ai import llm_client
+
+    deck = _json.dumps([
+        {"html": '<div class="sl-slide sl-bullets"><h2 class="sl-title">Derived Title</h2></div>',
+         "script": "Some narration."},
+    ])
+    monkeypatch.setattr(llm_client, "complete", lambda *a, **k: deck)
+    from app.config import settings
+    monkeypatch.setattr(settings, "tts_provider", "browser")
+
+    hdr = auth_header(client, role="teacher", email="fallback@test.edu")
+    chapter_id = _make_chapter(client, hdr)
+
+    resp = client.post(f"/api/v1/chapters/{chapter_id}/generate", headers=hdr)
+    assert resp.status_code == 202
+
+    slide = db_session.scalar(select(Slide).where(Slide.chapter_id == chapter_id))
+    assert slide.title == "Derived Title"
